@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { applyAttempt, initialSkills } from './engine';
-import type { AppState, AttemptRecord, ChatMessage, Profile, Settings, Song } from './types';
+import type { AppState, AttemptRecord, ChatMessage, Profile, Settings, Song, YtSection, YtSong } from './types';
 
 const KEY = 'vocalis.v1';
 const MAX_ATTEMPTS = 3000;
@@ -20,8 +20,22 @@ export const defaultSettings = (): Settings => ({
 });
 export const initialState = (): AppState => ({
   version: 1, onboarded: false, profile: emptyProfile(), settings: defaultSettings(), skills: initialSkills(),
-  attempts: [], lessons: {}, songs: [], songKeys: {}, chat: [], concepts: {}, ear: {},
+  attempts: [], lessons: {}, songs: [], songKeys: {}, chat: [], concepts: {}, ear: {}, ytSongs: [],
 });
+
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+/** Keep only well-formed YouTube song records (imported files are untrusted). */
+function cleanYtSongs(x: unknown): YtSong[] {
+  if (!Array.isArray(x)) return [];
+  return x.filter((s): s is YtSong => !!s && typeof s === 'object' && typeof s.id === 'string' && typeof s.videoId === 'string' && YT_ID.test(s.videoId) && Array.isArray(s.sections))
+    .map((s) => ({
+      ...s,
+      title: String(s.title ?? '').slice(0, 200),
+      sections: s.sections.filter((c) => c && Number.isFinite(c.start) && Number.isFinite(c.end) && c.end > c.start).map((c) => ({
+        ...c, label: String(c.label ?? '').slice(0, 80), lyrics: String(c.lyrics ?? '').slice(0, 1000), notes: String(c.notes ?? '').slice(0, 2000), reference: c.reference ?? null,
+      })),
+    }));
+}
 
 /** Validate and repair whatever was in storage (or an imported file) into a usable state. */
 export function hydrate(raw: unknown): AppState {
@@ -44,6 +58,7 @@ export function hydrate(raw: unknown): AppState {
     chat: Array.isArray(r.chat) ? r.chat.slice(-60) : [],
     concepts: r.concepts && typeof r.concepts === 'object' ? r.concepts : {},
     ear: r.ear && typeof r.ear === 'object' ? r.ear : {},
+    ytSongs: cleanYtSongs(r.ytSongs),
   };
 }
 
@@ -109,6 +124,18 @@ export class Store {
       const cur = s.ear[game] ?? { best: 0, plays: 0, last: 0, ts: 0 };
       return { ear: { ...s.ear, [game]: { best: Math.max(cur.best, score), plays: cur.plays + 1, last: score, ts: Date.now() } } };
     });
+  }
+  // ---- YouTube songs ----------------------------------------------------------------------
+  upsertYtSong(song: YtSong) { this.set((s) => ({ ytSongs: [song, ...s.ytSongs.filter((x) => x.id !== song.id)] })); }
+  updateYtSong(id: string, patch: Partial<YtSong>) { this.set((s) => ({ ytSongs: s.ytSongs.map((x) => (x.id === id ? { ...x, ...patch } : x)) })); }
+  removeYtSong(id: string) { this.set((s) => ({ ytSongs: s.ytSongs.filter((x) => x.id !== id) })); }
+  upsertSection(songId: string, sec: YtSection) {
+    this.set((s) => ({ ytSongs: s.ytSongs.map((x) => (x.id !== songId ? x : {
+      ...x, sections: x.sections.some((c) => c.id === sec.id) ? x.sections.map((c) => (c.id === sec.id ? sec : c)) : [...x.sections, sec].sort((a, b) => a.start - b.start),
+    })) }));
+  }
+  removeSection(songId: string, sectionId: string) {
+    this.set((s) => ({ ytSongs: s.ytSongs.map((x) => (x.id !== songId ? x : { ...x, sections: x.sections.filter((c) => c.id !== sectionId) })) }));
   }
   addSong(song: Song) { this.set((s) => ({ songs: [...s.songs.filter((x) => x.id !== song.id), song] })); }
   removeSong(id: string) { this.set((s) => ({ songs: s.songs.filter((x) => x.id !== id) })); }

@@ -17,7 +17,7 @@ export function ScoreRing({ score, pass, muted }: { score: number; pass: boolean
 
 export function ResultCard({ rec, exr, audioUrl, levelChange }: { rec: AttemptRecord; exr: Exercise; audioUrl: string | null; levelChange: 'up' | 'down' | null }) {
   const a = rec.analysis;
-  const scored = a.reliable && a.kind !== 'range';
+  const scored = a.reliable && a.kind !== 'range' && a.kind !== 'free';
   return (
     <section className="result" aria-live="polite" data-testid="result">
       <div className="result-head">
@@ -25,7 +25,7 @@ export function ResultCard({ rec, exr, audioUrl, levelChange }: { rec: AttemptRe
         <div>
           <h3 data-testid="result-headline">{rec.feedback.headline}</h3>
           <p className="muted small">
-            {scored ? (a.pass ? 'Passed (70 or more)' : 'Not yet passing (needs 70)') : a.reliable ? 'Recorded' : 'Not scored'}
+            {scored ? (a.pass ? 'Passed (70 or more)' : 'Not yet passing (needs 70)') : a.kind === 'free' && a.reliable ? 'Not scored — no reference melody to compare with' : a.reliable ? 'Recorded' : 'Not scored'}
             {' · '}Measurement confidence: <strong className={`conf-${a.quality.confidence}`}>{a.quality.confidence}</strong>
           </p>
           {scored && (

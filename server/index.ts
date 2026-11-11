@@ -26,6 +26,7 @@ const CoachRequest = z.object({
   question: z.string().trim().min(1).max(2000),
   history: z.array(z.object({ role: z.enum(['user', 'coach']), text: z.string().max(4000) })).max(12).default([]),
   context: z.unknown().nullable().default(null),
+  language: z.enum(['en', 'te']).default('en'),
 });
 
 const MIME: Record<string, string> = {
@@ -67,7 +68,28 @@ export function createApp(provider: LLMProvider) {
     try {
       if (url.pathname === '/api/health' && req.method === 'GET') {
         const st = await provider.status();
-        return json(res, 200, { ok: true, ai: { available: st.ok, provider: provider.name, model: st.model, detail: st.detail } });
+        return json(res, 200, { ok: true, ai: { available: st.ok, provider: provider.name, model: st.model, detail: st.detail }, youtubeSearch: { available: !!process.env.YOUTUBE_API_KEY } });
+      }
+      if (url.pathname === '/api/youtube/search' && req.method === 'GET') {
+        const key = process.env.YOUTUBE_API_KEY;
+        if (!key) return json(res, 503, { error: 'YouTube search is not configured on this server (set YOUTUBE_API_KEY). You can still paste a YouTube link.' });
+        if (rateLimited('yt:' + (req.socket.remoteAddress ?? 'unknown'), 15)) return json(res, 429, { error: 'Too many searches. Wait a minute and try again.' });
+        const q = (url.searchParams.get('q') ?? '').trim().slice(0, 120);
+        if (q.length < 2) return json(res, 400, { error: 'Type a song name to search.' });
+        try {
+          // Official YouTube Data API v3. Each search costs 100 quota units (default daily quota: 10,000).
+          const api = new URL('https://www.googleapis.com/youtube/v3/search');
+          api.search = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '8', q, key }).toString();
+          const r = await fetch(api, { signal: AbortSignal.timeout(10_000) });
+          if (r.status === 403) return json(res, 503, { error: 'YouTube search quota is used up or the API key is not allowed. Paste a link instead.' });
+          if (!r.ok) return json(res, 502, { error: `YouTube search failed (${r.status}).` });
+          const data = (await r.json()) as { items?: { id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string } }[] };
+          const items = (data.items ?? []).filter((i) => i.id?.videoId).map((i) => ({ videoId: i.id!.videoId!, title: i.snippet?.title ?? '', channel: i.snippet?.channelTitle ?? '' }));
+          return json(res, 200, { items });
+        } catch (e) {
+          console.error('[youtube] search error:', e instanceof Error ? e.name : 'unknown');
+          return json(res, 502, { error: 'Could not reach YouTube search.' });
+        }
       }
       if (url.pathname === '/api/coach' && req.method === 'POST') {
         if (rateLimited(req.socket.remoteAddress ?? 'unknown')) return json(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
@@ -104,7 +126,8 @@ export function createApp(provider: LLMProvider) {
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
         'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
-        'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+        // The official YouTube player is allowed (script + iframe); nothing else from outside.
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: https://i.ytimg.com; connect-src 'self' https://www.youtube.com; frame-ancestors 'none'",
         'Cache-Control': file.includes(`${join(DIST, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
       });
       if (req.method === 'HEAD') return res.end();

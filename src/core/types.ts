@@ -10,7 +10,8 @@ export const SKILLS: { id: SkillId; name: string; what: string }[] = [
   { id: 'melody', name: 'Melodies', what: 'Putting pitch and timing together in phrases' },
 ];
 
-export type ExerciseKind = 'pitch' | 'sustain' | 'melody' | 'rhythm' | 'glide' | 'range';
+/** 'free' = singing with no reference melody: the voice is measured but never compared with a target. */
+export type ExerciseKind = 'pitch' | 'sustain' | 'melody' | 'rhythm' | 'glide' | 'range' | 'free';
 
 /** One step of a pattern, relative to the exercise's base note. semi = null is a rest. */
 export interface Step { semi: number | null; beats: number; label?: string }
@@ -30,8 +31,16 @@ export interface ExerciseSpec {
   holdSec?: number;
   /** In-tune window in cents (± around the target). */
   tolerance?: number;
-  /** 'home' = fitted to the singer's comfortable range, 'tonic' = starts on their chosen Sa. */
-  anchor?: 'home' | 'tonic';
+  /** 'home' = fitted to the singer's comfortable range, 'tonic' = starts on their chosen Sa,
+   *  'absolute' = steps are relative to `absoluteMidi` (note-name / MIDI references). */
+  anchor?: 'home' | 'tonic' | 'absolute';
+  absoluteMidi?: number;
+  /** Free singing (no reference): how long to record, seconds. */
+  durationSec?: number;
+  /** The take was recorded while other audio (e.g. a YouTube video) played through speakers. */
+  bleedRisk?: boolean;
+  /** Where the target melody came from, shown with the results. */
+  referenceLabel?: string;
   /** Extra transposition in semitones (song key changes). */
   shift?: number;
   /** Glide exercises: semitone span to cover. */
@@ -114,6 +123,8 @@ export interface Analysis {
   notes: NoteResult[];
   rhythm?: RhythmResult;
   range?: { lowMidi: number; highMidi: number; medianMidi: number; spanSemis: number };
+  /** Free singing: the notes the singer actually held, in order (measured from the microphone only). */
+  segments?: SungSegment[];
   /** Whole octaves the singer was away from the written target (0 = same octave). */
   octaveShift: number;
   latencyMs: number;
@@ -121,6 +132,8 @@ export interface Analysis {
   summary: { medianCents: number | null; meanAbsCents: number | null; inTunePct: number | null; stabilityCents: number | null; heldSec: number | null };
   pass: boolean;
 }
+
+export interface SungSegment { midi: number; start: number; dur: number; stabilityCents: number }
 
 export interface FeedbackPoint { type: 'measured' | 'tip' | 'caution' | 'good'; text: string }
 export interface Feedback { headline: string; points: FeedbackPoint[]; focus: SkillId | null }
@@ -196,4 +209,44 @@ export interface AppState {
   concepts: Record<string, { done: boolean; ts: number }>;
   /** Ear-training results (best score out of 10). */
   ear: Record<string, { best: number; plays: number; last: number; ts: number }>;
+  /** Songs learned from YouTube links. Only IDs, timestamps and the learner's own notation are stored — never media. */
+  ytSongs: YtSong[];
+}
+
+export type ReferenceSource = 'none' | 'swara' | 'notes' | 'midi';
+export interface SectionReference {
+  source: ReferenceSource;
+  /** What the learner typed (swara or note names). For MIDI, a summary. */
+  text: string;
+  steps: Step[];
+  bpm: number;
+  /** For 'notes' and 'midi': absolute MIDI of the first sounding note. Swaras are relative to Sa. */
+  absoluteMidi?: number;
+  /** Shown everywhere the reference is used, e.g. "Swara notation you entered on 12 Nov". */
+  provenance: string;
+  updatedAt: number;
+}
+export interface YtSection {
+  id: string;
+  label: string;
+  start: number;
+  end: number;
+  reference: SectionReference | null;
+  /** Words for this line, typed by the learner (optional). Never fetched or scraped. */
+  lyrics: string;
+  notes: string;
+  createdAt: number;
+}
+export interface YtSong {
+  id: string;
+  videoId: string;
+  title: string;
+  author: string | null;
+  /** True when the title came from YouTube's oEmbed metadata; false when typed by the learner. */
+  titleFromYouTube: boolean;
+  language: 'te' | 'en' | 'other';
+  embeddable: 'unknown' | 'yes' | 'no';
+  sections: YtSection[];
+  addedAt: number;
+  lastPracticedAt: number | null;
 }

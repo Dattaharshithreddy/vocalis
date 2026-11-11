@@ -1,16 +1,110 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { noteName } from '../audio/notes';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 import { resolveExercise } from '../core/exercises';
 import { BUILTIN_SONGS, ORIGIN_LABEL, parseMidi, parseSwaraText, songSpec } from '../core/songs';
-import { store, useAppState } from '../core/store';
-import type { Song } from '../core/types';
+import { newId, store, useAppState } from '../core/store';
+import type { Song, YtSong } from '../core/types';
+import { parseYouTubeUrl, thumbUrl } from '../core/youtube';
+import { SongStudio } from './SongStudio';
 
-export function Songs({ songId }: { songId?: string }) {
+export function Songs({ path }: { path: string[] }) {
   const s = useAppState();
+  if (path[0] === 'yt' && path[1]) return <SongStudio songId={path[1]} />;
   const all = [...BUILTIN_SONGS, ...s.songs];
-  const song = all.find((x) => x.id === songId);
+  const song = all.find((x) => x.id === path[0]);
   return song ? <SongView song={song} /> : <SongList songs={all} />;
+}
+
+/** Paste a YouTube link (or search, when the server has a YouTube API key) and open it in the Song Learning Studio. */
+function LearnAnySong() {
+  const s = useAppState();
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [lang, setLang] = useState<'te' | 'en' | 'other'>('te');
+  const [error, setError] = useState<string | null>(null);
+  const [searchOn, setSearchOn] = useState<boolean | null>(null);
+  const [results, setResults] = useState<{ videoId: string; title: string; channel: string }[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/health').then((r) => r.json()).then((b) => { if (alive) setSearchOn(!!b?.youtubeSearch?.available); }).catch(() => { if (alive) setSearchOn(false); });
+    return () => { alive = false; };
+  }, []);
+
+  const open = (videoId: string, title: string, fromYouTube: boolean) => {
+    const existing = s.ytSongs.find((x) => x.videoId === videoId);
+    if (existing) { window.location.hash = `#/songs/yt/${existing.id}`; return; }
+    const song: YtSong = { id: newId(), videoId, title: title || videoId, author: null, titleFromYouTube: fromYouTube, language: lang, embeddable: 'unknown', sections: [], addedAt: Date.now(), lastPracticedAt: null };
+    store.upsertYtSong(song);
+    window.location.hash = `#/songs/yt/${song.id}`;
+  };
+  const load = () => {
+    const p = parseYouTubeUrl(url);
+    if (!p.ok) { setError(p.error); return; }
+    setError(null);
+    open(p.videoId, name.trim(), false);
+  };
+  const search = async () => {
+    const q = name.trim();
+    if (q.length < 2) { setError('Type the song name first.'); return; }
+    setSearching(true); setError(null);
+    try {
+      const r = await fetch(`/api/youtube/search?q=${encodeURIComponent(q)}`);
+      const b = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(b?.error ?? 'Search failed.');
+      setResults(b.items ?? []);
+    } catch (e) { setError((e as Error).message); setResults(null); }
+    finally { setSearching(false); }
+  };
+
+  return (
+    <section className="card glow learn-any" data-testid="learn-any">
+      <p className="eyebrow">New · Learn any song</p>
+      <h2>Learn a song from YouTube</h2>
+      <p className="muted small">Paste a link to your favourite song — Telugu film songs welcome. You will watch it inside Vocalis, mark one line at a time, and practise with your microphone. Vocalis cannot hear the video itself: add the swaras or notes for a line to get note-by-note comparison.</p>
+      <div className="grid two">
+        <label className="field"><span>Song name <em className="muted">(optional)</em></span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Samajavaragamana" maxLength={200} data-testid="yt-name" /></label>
+        <label className="field"><span>YouTube link</span><input value={url} onChange={(e) => { setUrl(e.target.value); setError(null); }} placeholder="https://www.youtube.com/watch?v=… or youtu.be/…" inputMode="url" data-testid="yt-url" onKeyDown={(e) => { if (e.key === 'Enter') load(); }} /></label>
+      </div>
+      <div className="row wrap">
+        <div className="chips">
+          {([['te', 'Telugu'], ['en', 'English'], ['other', 'Other']] as const).map(([id, n]) => <button key={id} className={`chip selectable ${lang === id ? 'on' : ''}`} onClick={() => setLang(id)}>{n}</button>)}
+        </div>
+        <button className="btn primary" onClick={load} disabled={!url.trim()} data-testid="yt-load">Open in studio</button>
+        {searchOn && <button className="btn" onClick={() => void search()} disabled={searching} data-testid="yt-search">{searching ? 'Searching…' : 'Search YouTube'}</button>}
+      </div>
+      {searchOn === false && <p className="small muted">Search by name needs a YouTube Data API key on the Vocalis server (see README). Pasting a link always works.</p>}
+      {error && <p className="banner bad" role="alert" data-testid="yt-url-error">{error}</p>}
+      {results && (
+        <ul className="yt-results">
+          {results.length === 0 && <li className="small muted">No embeddable videos found.</li>}
+          {results.map((r) => (
+            <li key={r.videoId}><button className="yt-result" onClick={() => open(r.videoId, r.title, true)}>
+              <img src={thumbUrl(r.videoId)} alt="" loading="lazy" width={120} height={68} />
+              <span><strong>{r.title}</strong><br /><span className="small muted">{r.channel}</span></span>
+            </button></li>
+          ))}
+          <li className="small muted">Results from YouTube</li>
+        </ul>
+      )}
+      {s.ytSongs.length > 0 && (
+        <>
+          <h3 className="mt">Your YouTube songs</h3>
+          <div className="yt-songs">
+            {s.ytSongs.map((y) => (
+              <a key={y.id} className="yt-song" href={`#/songs/yt/${y.id}`} data-testid={`ytsong-${y.videoId}`}>
+                <img src={thumbUrl(y.videoId)} alt="" loading="lazy" width={160} height={90} />
+                <span className="grow"><strong>{y.title}</strong>
+                  <span className="small muted">{y.sections.length} section{y.sections.length === 1 ? '' : 's'}{y.embeddable === 'no' ? ' · embedding disabled' : ''}{y.lastPracticedAt ? ` · practised ${new Date(y.lastPracticedAt).toLocaleDateString()}` : ''}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
 }
 
 function SongList({ songs }: { songs: Song[] }) {
@@ -22,6 +116,8 @@ function SongList({ songs }: { songs: Song[] }) {
   return (
     <div className="page">
       <header className="page-head"><h1>Songs</h1><p className="muted">Learn a song phrase by phrase, in a key that fits your voice.</p></header>
+      <LearnAnySong />
+      <h2>Built-in songs and exercises</h2>
       <div className="song-grid">
         {songs.map((song) => (
           <a key={song.id} className="card song-card" href={`#/songs/${song.id}`} data-testid={`song-${song.id}`}>

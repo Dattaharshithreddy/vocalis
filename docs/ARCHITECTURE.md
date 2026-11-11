@@ -104,6 +104,49 @@ requests structured output (`answer`, `suggestedSkill`, `safety`), and steps dow
 refusal or model-level error. Health concerns are answered by fixed local text and never sent to the
 model. If the provider is missing or fails, the built-in coach answers and says so.
 
+## Song Learning Studio (YouTube)
+
+```
+Songs → Learn any song ──paste link──► parseYouTubeUrl ──► YtSong {videoId, title, sections[]} (localStorage)
+                                                         │
+SongStudio ── useYouTube (official IFrame API, youtube-nocookie host, no autoplay, playsinline)
+   │            └─ 100 ms poll → loopAction(time, section) → seekTo / pauseVideo   (section repeat)
+   │            └─ onError codes → explainPlayerError (2/5/100/101/150/152/153)
+   ├─ oEmbed (official, CORS-enabled, no key) → title/author; 401 ⇒ embedding disabled
+   ├─ /api/youtube/search (server, YouTube Data API v3, key server-side, optional)
+   ├─ Practice: sectionSpec(song, section)
+   │     no reference  → kind 'free'   → analyze(): segments, range, steadiness — never scored, never moves mastery
+   │     reference     → kind 'melody' → existing timed comparison (per-note cents, timing), provenance shown
+   ├─ Reference editor: swaras (relative to Sa) · note names (absolute) · MIDI file — always typed/provided by the learner
+   └─ Teacher: songTeacher() rule-based, EN/Telugu, every block tagged
+                reference | measured | lyrics | general | estimate | safety
+               or /api/coach with songCoachContext() + stricter system rules when Claude is configured
+```
+
+**The key constraint.** The embedded video plays inside YouTube's cross-origin iframe. Its audio is not
+available to Web Audio, and Vocalis does not attempt to download, capture or extract it. Therefore:
+
+- *Mode A (YouTube-guided)* measures only the learner's microphone: notes held (segmented from the
+  pitch track), range, steadiness of long notes, time voiced. Feedback states explicitly that no
+  comparison with the song is possible. These takes are never scored and never change mastery.
+- *Mode B (reference comparison)* is enabled only when the learner supplies a melody (swaras, note
+  names or an authorised MIDI file). The existing melody analysis then gives per-note deviation and
+  timing. The reference's provenance travels with the exercise and is shown with every result.
+
+**Audio bleed.** In "sing along" mode the video plays while the microphone records. Through speakers,
+the microphone also hears the recording, and the two cannot be separated. Takes recorded that way
+without the headphones setting are labelled and their confidence capped at "medium"; the default mode
+is "Listen, then sing", which pauses the video during the take.
+
+**Section repeat** uses polling (the IFrame API has no time-update event): every 100 ms the current
+time is compared with the section by the pure function `loopAction`, which is unit-tested, including a
+simulated playback clock.
+
+**Testing split.** `e2e/youtube.spec.ts` replaces the IFrame API with a deterministic fake
+(`e2e/fixtures/fake-youtube-api.js`) that records play/pause/seek/rate calls and can raise error
+codes — this tests Vocalis's behaviour, not YouTube's. `e2e-real/` loads the real API and a real
+embeddable video over the network (`npm run test:e2e:real`).
+
 ## Security review notes
 
 - API key only in server environment; never bundled (the client only calls `/api/*`).

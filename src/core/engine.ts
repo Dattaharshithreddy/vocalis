@@ -16,7 +16,8 @@ export interface SkillUpdate { skills: Record<SkillId, SkillState>; change: 'up'
 
 export function applyAttempt(skills: Record<SkillId, SkillState>, a: AttemptRecord): SkillUpdate {
   // Unreliable takes and unscored kinds (range check, warm-up glide) never move mastery.
-  if (!a.analysis.reliable || a.kind === 'range' || a.kind === 'glide') return { skills, change: null };
+  // Free singing has no target, so it says nothing about accuracy and never moves mastery.
+  if (!a.analysis.reliable || a.kind === 'range' || a.kind === 'glide' || a.kind === 'free') return { skills, change: null };
   const cur = skills[a.skill];
   const score = a.analysis.scores.overall;
   const lvl = Math.min(MAX_LEVEL, Math.max(1, a.level));

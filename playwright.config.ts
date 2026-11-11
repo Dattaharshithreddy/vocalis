@@ -43,8 +43,6 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:5173',
-    // Uses the Edge already installed on this machine; set PW_CHANNEL=chrome (or '' for bundled Chromium) to change.
-    channel: process.env.PW_CHANNEL ?? 'msedge',
     permissions: ['microphone'],
     launchOptions: {
       args: [
@@ -55,6 +53,9 @@ export default defineConfig({
       ],
     },
   },
+  // Runs every test in the installed Microsoft Edge and Google Chrome. PW_CHANNEL=msedge (or chrome) runs just one.
+  // The fake-microphone flags are Chromium-only, so Firefox/Safari are not automated here.
+  projects: (process.env.PW_CHANNEL ? [process.env.PW_CHANNEL] : ['msedge', 'chrome']).map((channel) => ({ name: channel, use: { channel } })),
   webServer: [
     { command: 'npm run dev:web', url: 'http://localhost:5173', reuseExistingServer: true, timeout: 120_000 },
     { command: 'npm run start', url: 'http://localhost:8787/api/health', reuseExistingServer: true, timeout: 120_000 },

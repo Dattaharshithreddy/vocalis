@@ -24,12 +24,20 @@ interface Props {
   tempo?: number;
   note?: string;
   onResult?: (rec: AttemptRecord) => void;
+  /** Replace the synth "Listen" for exercises with no synth reference (e.g. play a YouTube section). */
+  onListen?: () => void;
+  listenLabel?: string;
+  /** Called when the microphone actually starts capturing, and when the take ends or is cancelled. */
+  onRecordStart?: () => void;
+  onRecordEnd?: () => void;
 }
 
-export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Props) {
+export function ExerciseRunner({ spec, source, tempo = 1, note, onResult, onListen, listenLabel, onRecordStart, onRecordEnd }: Props) {
   const state = useAppState();
   const exr = useMemo(() => resolveExercise(spec, state.profile, state.settings, tempo), [spec, state.profile, state.settings, tempo]);
-  const needsRange = exr.baseMidi == null && spec.kind !== 'range' && spec.kind !== 'glide';
+  const needsRange = exr.baseMidi == null && spec.kind !== 'range' && spec.kind !== 'glide' && spec.kind !== 'free';
+  const endHook = useRef(onRecordEnd);
+  endHook.current = onRecordEnd;
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [micError, setMicError] = useState<string | null>(null);
@@ -69,6 +77,7 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Prop
   }, [spec.id, tempo]);
 
   const listen = useCallback(async (rate = 1) => {
+    if (onListen && (spec.kind === 'free' || rate === -1)) { onListen(); return; }
     try {
       const ac = await getAudioContext();
       stopAllAudio();
@@ -83,10 +92,11 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Prop
     } catch (e) {
       setNotice((e as Error).message || 'Audio playback is not available in this browser.');
     }
-  }, [exr, spec, state.profile]);
+  }, [exr, spec, state.profile, onListen]);
 
   const finish = useCallback(async (startedAt: number) => {
     stopLoop(); stopAllAudio();
+    endHook.current?.();
     setPhase('analyzing');
     const blob = (await mic.current?.stopRecording()) ?? null;
     if (cancelled.current) return;
@@ -161,7 +171,7 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Prop
         if (c !== lastCount) { lastCount = c; setCountBeat(c + 1); }
       }
       if (t >= -0.2) {
-        if (!recStarted) { recStarted = true; session.startRecording(); if (exr.timed) setPhase('recording'); }
+        if (!recStarted) { recStarted = true; session.startRecording(); onRecordStart?.(); if (exr.timed) setPhase('recording'); }
         const f = session.readFrame(t);
         frames.current.push(f);
         const voiced = f.hz != null && f.clarity >= 0.8;
@@ -178,17 +188,18 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Prop
         lastT = t;
         // Free-timed takes end on their own once the singer has stopped.
         const quietFor = t - lastVoiced;
-        const done = t >= endAt || (!exr.timed && voicedSec >= (spec.kind === 'range' ? 2.5 : 0.6) && quietFor > (spec.kind === 'range' || spec.kind === 'glide' ? 1.6 : 1.0));
+        // Free singing follows the song section's length instead: phrases have natural pauses.
+        const done = t >= endAt || (!exr.timed && spec.kind !== 'free' && voicedSec >= (spec.kind === 'range' ? 2.5 : 0.6) && quietFor > (spec.kind === 'range' || spec.kind === 'glide' ? 1.6 : 1.0));
         if (done) { void finish(startedAt); return; }
       }
       raf.current = requestAnimationFrame(loop);
     };
     raf.current = requestAnimationFrame(loop);
-  }, [phase, exr, spec, state.settings.headphones, finish]);
+  }, [phase, exr, spec, state.settings.headphones, finish, onRecordStart]);
 
   const stop = useCallback(() => {
     if (phase === 'recording') void finish(performance.now() - (now.current ?? 0) * 1000);
-    else if (phase === 'countin' || phase === 'starting') { stopLoop(); stopAllAudio(); void mic.current?.stopRecording(); setPhase('idle'); }
+    else if (phase === 'countin' || phase === 'starting') { stopLoop(); stopAllAudio(); void mic.current?.stopRecording(); endHook.current?.(); setPhase('idle'); }
   }, [phase, finish]);
 
   if (needsRange) {
@@ -203,9 +214,10 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Prop
   }
 
   const busy = phase === 'starting' || phase === 'countin' || phase === 'recording' || phase === 'analyzing';
-  const canListen = spec.kind !== 'range';
+  const canListen = spec.kind !== 'range' && (spec.kind !== 'free' || !!onListen);
   const target = exr.targets[0];
-  const tLabel = spec.kind === 'range' ? 'No target — just your easy notes'
+  const tLabel = spec.kind === 'free' ? 'No reference melody — your voice is measured, not compared'
+    : spec.kind === 'range' ? 'No target — just your easy notes'
     : spec.kind === 'glide' ? `Slide across about ${spec.minSpan ?? 5} semitones`
     : spec.kind === 'rhythm' ? targetLabel(exr)
     : exr.targets.length === 1 ? `${target.label} · ${midiToHz(target.midi).toFixed(1)} Hz` : targetLabel(exr);
@@ -217,8 +229,9 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Prop
           <h3>{spec.title}</h3>
           <p className="target" data-testid="target-label">Target: <strong>{tLabel}</strong>{exr.timed && <span className="muted"> · {Math.round(60 / exr.beatSec)} bpm</span>}{spec.kind !== 'rhythm' && exr.targets.length > 0 && <span className="muted"> · in tune within ±{exr.tolerance} cents</span>}</p>
         </div>
-        <span className="pill">Level {spec.level}</span>
+        {spec.kind !== 'free' && <span className="pill">Level {spec.level}</span>}
       </div>
+      {spec.referenceLabel && <p className="ref-source" data-testid="reference-source"><span className="tag">Reference</span> {spec.referenceLabel}</p>}
       <p className="instructions">{spec.instructions}</p>
       {note && <p className="small muted">{note}</p>}
 
@@ -247,9 +260,10 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Prop
       <div className="controls">
         {canListen && (
           <button className="btn" onClick={() => void listen(1)} disabled={busy} data-testid="listen">
-            {playing ? '♪ Playing…' : '▶ Listen'}
+            {playing ? '♪ Playing…' : spec.kind === 'free' ? `▶ ${listenLabel ?? 'Listen'}` : spec.referenceLabel ? '▶ Reference melody' : '▶ Listen'}
           </button>
         )}
+        {onListen && spec.kind !== 'free' && <button className="btn" onClick={() => void listen(-1)} disabled={busy} data-testid="listen-video">▶ {listenLabel ?? 'Original'}</button>}
         {canListen && exr.timed && <button className="btn" onClick={() => void listen(0.7)} disabled={busy}>▶ Slow</button>}
         {phase === 'recording' || phase === 'countin'
           ? <button className="btn record recording" onClick={stop} data-testid="stop" aria-label="Stop recording"><span className="dot" /> Stop</button>
@@ -257,7 +271,7 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult }: Prop
               <span className="dot" /> {result ? 'Try again' : 'Record'}
             </button>}
       </div>
-      {canListen && <p className="small muted center">Reference sounds are synthesizer tones marking the pitch — not a human voice.{state.settings.headphones ? ' Guide audio plays while you record (headphones mode).' : ''}</p>}
+      {canListen && spec.kind !== 'free' && <p className="small muted center">Reference sounds are synthesizer tones marking the pitch — not a human voice.{state.settings.headphones ? ' Guide audio plays while you record (headphones mode).' : ''}</p>}
       {spec.tip && phase !== 'result' && <p className="tip"><strong>Tip:</strong> {spec.tip}</p>}
 
       {micError && <div className="banner bad" role="alert" data-testid="mic-error"><strong>Microphone problem.</strong> {micError}</div>}

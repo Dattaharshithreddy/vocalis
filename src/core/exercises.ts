@@ -125,6 +125,7 @@ export function resolveExercise(spec: ExerciseSpec, profile: Profile, settings: 
   const beatSec = 60 / bpm;
   const base: Exercise = { spec, targets: [], timed: false, totalSec: 8, beatSec, beatTimes: [], tolerance, baseMidi: null, tuning };
   if (spec.kind === 'range' || spec.kind === 'glide') return { ...base, totalSec: spec.kind === 'range' ? 9 : 10 };
+  if (spec.kind === 'free') return { ...base, totalSec: Math.min(70, Math.max(3, spec.durationSec ?? 10)) };
 
   const steps = spec.steps ?? [{ semi: 0, beats: 4 }];
   const semis = steps.filter((s) => s.semi != null).map((s) => s.semi as number);
@@ -132,6 +133,7 @@ export function resolveExercise(spec: ExerciseSpec, profile: Profile, settings: 
   const home = homeNote(profile);
   let baseMidi: number | null = null;
   if (spec.kind === 'rhythm') baseMidi = home ?? 57; // pitch is irrelevant for rhythm; the note is only a visual marker
+  else if (spec.anchor === 'absolute' && spec.absoluteMidi != null) baseMidi = spec.absoluteMidi;
   else if (spec.anchor === 'tonic') baseMidi = tonicNote(profile);
   else if (home != null) {
     // Start on the home note; the range clamp below moves wide patterns down (or up) only when needed.

@@ -34,6 +34,25 @@ export function buildFeedback(exr: Exercise, a: Analysis, prev?: AttemptRecord |
   }
   a.quality.notes.forEach((t) => add('caution', t));
 
+  if (kind === 'free') {
+    headline = 'Your voice in this section';
+    add('caution', 'There is no reference melody for this section, so I cannot tell whether these were the song’s notes or how in tune you were. Add the swaras or note names (or an authorised MIDI file) to get a real comparison.');
+    if (a.range && a.segments) {
+      const segs = a.segments;
+      const names = segs.filter((s) => s.dur >= 0.25).map((s) => noteName(s.midi));
+      const distinct = [...new Set(names)];
+      add('measured', `You sang between about ${noteName(a.range.lowMidi)} and ${noteName(a.range.highMidi)} (${Math.round(a.range.spanSemis)} semitones), holding ${names.length} clear note${names.length === 1 ? '' : 's'}${distinct.length ? `: ${names.slice(0, 16).join(' ')}${names.length > 16 ? ' …' : ''}` : ''}.`);
+      add('measured', `Your voice was sounding for about ${Math.round(100 * a.quality.voicedRatio)}% of the recording. Longest held note: ${(a.summary.heldSec ?? 0).toFixed(1)} s.`);
+      const st = a.summary.stabilityCents;
+      if (st != null && Number.isFinite(st)) {
+        if (st > 25) { add('measured', `On your longer notes, pitch wavered by about ±${n0(st)} cents.`); focus = 'stability'; add('tip', 'Steadier long notes come from even air and medium-soft volume. Try the Steady note exercise in Practice Studio, then come back to this line.'); }
+        else add('good', `Your longer notes were steady (about ±${n0(st)} cents).`);
+      }
+      if (a.range.spanSemis >= 10) add('tip', 'This line covers a wide range. If the top feels strained, lower the key or practise the high part slowly first.');
+    }
+    return { headline, points: pts, focus };
+  }
+
   if (kind === 'range' && a.range) {
     headline = 'Comfortable notes recorded';
     add('measured', `Your voice moved between about ${noteName(a.range.lowMidi)} and ${noteName(a.range.highMidi)}, centred near ${noteName(a.range.medianMidi)}.`);

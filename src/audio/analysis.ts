@@ -8,7 +8,7 @@
  *  - timing:    melody = note arrival vs. the grid (60 ms = 100, 300 ms = 0); rhythm = evenness (20 ms = 100, 120 ms = 0)
  *  - duration:  steady hold time vs. the target hold time
  */
-import type { Analysis, Exercise, NoteResult, Quality, RhythmResult, Scores } from '../core/types';
+import type { Analysis, Exercise, NoteResult, Quality, RhythmResult, Scores, SungSegment } from '../core/types';
 import { hzToMidi } from './notes';
 import { cleanTrack, estimateNoiseFloor, mean, median, percentile, std, type Frame } from './track';
 
@@ -143,6 +143,34 @@ function analyzeRhythm(raw: Frame[], beatTimes: number[], noiseFloor: number): R
   };
 }
 
+/**
+ * Split a cleaned pitch track into the notes the singer held: runs of voiced frames that stay
+ * within about ±60 cents of their running median, at least 150 ms long.
+ */
+export function segmentNotes(frames: Frame[]): SungSegment[] {
+  const out: SungSegment[] = [];
+  let run: { t: number; m: number }[] = [];
+  const flush = () => {
+    if (run.length >= 3) {
+      const dur = run[run.length - 1].t - run[0].t;
+      if (dur >= 0.15) {
+        const mid = median(run.map((r) => r.m));
+        const settled = run.length >= 10 ? run.slice(Math.min(6, Math.floor(run.length / 4))) : run;
+        out.push({ midi: mid, start: run[0].t, dur, stabilityCents: std(settled.map((r) => (r.m - mid) * 100)) });
+      }
+    }
+    run = [];
+  };
+  for (const f of frames) {
+    if (f.hz == null) { if (run.length && f.t - run[run.length - 1].t > 0.12) flush(); continue; }
+    const m = hzToMidi(f.hz);
+    if (run.length && Math.abs(m - median(run.slice(-8).map((r) => r.m))) > 0.6) flush();
+    run.push({ t: f.t, m });
+  }
+  flush();
+  return out;
+}
+
 export function analyze(ex: Exercise, raw: Frame[]): Analysis {
   const kind = ex.spec.kind;
   const rawFloor = estimateNoiseFloor(raw);
@@ -152,6 +180,11 @@ export function analyze(ex: Exercise, raw: Frame[]): Analysis {
   const frames = cleanTrack(raw, { noiseFloor });
   const voiced = frames.filter((f) => f.hz != null);
   const quality = assessQuality(raw, frames, noiseFloor, kind !== 'rhythm');
+  if (ex.spec.bleedRisk) {
+    // The microphone may have picked up the song playing through the speakers; we cannot separate the two.
+    quality.notes.push('The video was playing through your speakers while you recorded, so some of what I measured may be the recording rather than your voice. Use headphones for sing-along takes, or use “Listen, then sing”.');
+    if (quality.confidence === 'high') quality.confidence = 'medium';
+  }
   const tol = ex.tolerance;
   const scores: Scores = { pitch: null, stability: null, timing: null, duration: null, overall: 0 };
   const result: Analysis = {
@@ -171,6 +204,21 @@ export function analyze(ex: Exercise, raw: Frame[]): Analysis {
     const jitterScore = r.matched >= 2 ? lin(r.jitterMs, 20, 120) : 0;
     scores.timing = Math.max(0, jitterScore * (r.matched / r.expected) - Math.min(20, 5 * Math.max(0, r.extra)));
     scores.overall = scores.timing;
+  } else if (kind === 'free') {
+    // No reference melody: describe the voice only. Nothing is compared with a target and nothing is scored.
+    if (voiced.length >= 12) {
+      const m = voiced.map((f) => hzToMidi(f.hz!));
+      const low = percentile(m, 5), high = percentile(m, 95);
+      result.range = { lowMidi: low, highMidi: high, medianMidi: median(m), spanSemis: high - low };
+      const segs = segmentNotes(frames);
+      result.segments = segs;
+      const steady = segs.filter((s) => s.dur >= 0.4);
+      result.summary = {
+        medianCents: null, meanAbsCents: null, inTunePct: null,
+        stabilityCents: steady.length ? mean(steady.map((s) => s.stabilityCents)) : null,
+        heldSec: segs.length ? Math.max(...segs.map((s) => s.dur)) : 0,
+      };
+    }
   } else if (kind === 'glide' || kind === 'range') {
     if (voiced.length >= 12) {
       const m = voiced.map((f) => hzToMidi(f.hz!));

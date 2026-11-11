@@ -89,7 +89,7 @@ export function App() {
           {page === 'home' && <Home />}
           {page === 'learn' && <Learn path={route.slice(1)} />}
           {page === 'studio' && <Studio />}
-          {page === 'songs' && <Songs songId={route[1]} />}
+          {page === 'songs' && <Songs path={route.slice(1)} />}
           {page === 'progress' && <Progress />}
           {page === 'coach' && <Coach />}
           {page === 'settings' && <SettingsPage />}
