@@ -1,0 +1,125 @@
+/**
+ * Vocalis API server. Two jobs:
+ *  - keep the AI provider key off the client and proxy coaching requests (text summaries only, never audio);
+ *  - serve the built web app in production.
+ * Plain node:http to keep the dependency surface small.
+ */
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { z } from 'zod/v4';
+import { createProvider, describeError, type LLMProvider } from './providers';
+
+// Minimal .env loader (no dependency): KEY=value lines, existing env wins.
+if (existsSync('.env')) {
+  for (const line of readFileSync('.env', 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+
+const PORT = Number(process.env.PORT) || 8787;
+const DIST = resolve('dist');
+const MAX_BODY = 64 * 1024;
+
+const CoachRequest = z.object({
+  question: z.string().trim().min(1).max(2000),
+  history: z.array(z.object({ role: z.enum(['user', 'coach']), text: z.string().max(4000) })).max(12).default([]),
+  context: z.unknown().nullable().default(null),
+});
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+};
+
+// Simple per-address rate limit so a stray loop cannot burn through an API budget.
+const hits = new Map<string, number[]>();
+function rateLimited(ip: string, limit = 20, windowMs = 60_000): boolean {
+  const now = Date.now();
+  const xs = (hits.get(ip) ?? []).filter((t) => now - t < windowMs);
+  xs.push(now);
+  hits.set(ip, xs);
+  return xs.length > limit;
+}
+
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((ok, fail) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > MAX_BODY) { fail(new Error('too-large')); req.destroy(); } else chunks.push(c);
+    });
+    req.on('end', () => ok(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', fail);
+  });
+}
+
+export function createApp(provider: LLMProvider) {
+  return createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    try {
+      if (url.pathname === '/api/health' && req.method === 'GET') {
+        const st = await provider.status();
+        return json(res, 200, { ok: true, ai: { available: st.ok, provider: provider.name, model: st.model, detail: st.detail } });
+      }
+      if (url.pathname === '/api/coach' && req.method === 'POST') {
+        if (rateLimited(req.socket.remoteAddress ?? 'unknown')) return json(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
+        if (!(req.headers['content-type'] ?? '').includes('application/json')) return json(res, 415, { error: 'Send JSON.' });
+        let parsed;
+        try { parsed = CoachRequest.safeParse(JSON.parse(await readBody(req))); }
+        catch (e) { return json(res, (e as Error).message === 'too-large' ? 413 : 400, { error: 'Invalid request body.' }); }
+        if (!parsed.success) return json(res, 400, { error: 'Invalid request.' });
+        if (JSON.stringify(parsed.data.context ?? null).length > 40_000) return json(res, 413, { error: 'Context too large.' });
+        const st = await provider.status();
+        if (!st.ok) return json(res, 503, { error: st.detail });
+        try {
+          const reply = await provider.coach({ ...parsed.data, context: parsed.data.context ?? null });
+          return json(res, 200, { ...reply, source: `AI coach · ${st.model}` });
+        } catch (e) {
+          // Log the category only: never the learner's message, context or credentials.
+          console.error('[coach] provider error:', describeError(e));
+          return json(res, 502, { error: describeError(e) });
+        }
+      }
+      if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found.' });
+
+      // Static files (production). Resolve inside DIST only.
+      if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method not allowed.' });
+      if (!existsSync(DIST)) {
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Vocalis API is running. For the web app run `npm run dev` (development) or `npm run build` first (production).');
+      }
+      let file = normalize(join(DIST, decodeURIComponent(url.pathname)));
+      if (!file.startsWith(DIST)) return json(res, 403, { error: 'Forbidden.' });
+      if (!existsSync(file) || statSync(file).isDirectory()) file = join(DIST, 'index.html');
+      res.writeHead(200, {
+        'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
+        'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+        'Cache-Control': file.includes(`${join(DIST, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
+      });
+      if (req.method === 'HEAD') return res.end();
+      createReadStream(file).pipe(res);
+    } catch (e) {
+      console.error('[server] unexpected error:', e instanceof Error ? e.message : 'unknown');
+      if (!res.headersSent) json(res, 500, { error: 'Server error.' });
+    }
+  });
+}
+
+if (process.env.VITEST === undefined) {
+  const provider = createProvider(process.env);
+  createApp(provider).listen(PORT, () => {
+    console.log(`[vocalis] server on http://localhost:${PORT}`);
+    provider.status().then((s) => console.log(s.ok ? `[vocalis] AI coach ready (model: ${s.model})` : `[vocalis] AI coach offline — built-in coach will be used (${s.detail})`));
+  });
+}

@@ -1,0 +1,101 @@
+import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Logo } from './components/Bits';
+import { store, useAppState } from './core/store';
+import { Coach } from './pages/Coach';
+import { Home } from './pages/Home';
+import { Learn } from './pages/Learn';
+import { Onboarding } from './pages/Onboarding';
+import { Progress } from './pages/Progress';
+import { SettingsPage } from './pages/Settings';
+import { Songs } from './pages/Songs';
+import { Studio } from './pages/Studio';
+
+const NAV = [
+  { id: 'home', label: 'Home', icon: '⌂' },
+  { id: 'learn', label: 'Learn', icon: '✎' },
+  { id: 'studio', label: 'Practice', icon: '●' },
+  { id: 'songs', label: 'Songs', icon: '♪' },
+  { id: 'progress', label: 'Progress', icon: '↗' },
+  { id: 'coach', label: 'Coach', icon: '✦' },
+  { id: 'settings', label: 'Settings', icon: '⚙' },
+] as const;
+
+/** Tiny hash router: "#/learn/b02" -> ['learn', 'b02']. */
+export function useRoute(): string[] {
+  const read = () => window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const [route, setRoute] = useState(read);
+  useEffect(() => {
+    const on = () => { setRoute(read()); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return route;
+}
+export const go = (path: string) => { window.location.hash = '#/' + path; };
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
+  state = { error: null as string | null };
+  static getDerivedStateFromError(e: Error) { return { error: e.message || 'Unknown error' }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="page"><div className="card">
+        <h2>Something went wrong on this screen</h2>
+        <p className="muted">Your saved progress is not affected. ({this.state.error})</p>
+        <button className="btn primary" onClick={() => { this.setState({ error: null }); go('home'); }}>Back to Home</button>
+      </div></div>
+    );
+  }
+}
+
+export function App() {
+  const s = useAppState();
+  const route = useRoute();
+  const page = route[0] ?? 'home';
+  const [sessionStart] = useState(() => Date.now());
+  const [restDismissedAt, setRestDismissedAt] = useState(0);
+  const [, setTick] = useState(0);
+
+  useEffect(() => { document.documentElement.dataset.theme = s.settings.theme; }, [s.settings.theme]);
+  useEffect(() => { const id = window.setInterval(() => setTick((t) => t + 1), 30000); return () => window.clearInterval(id); }, []);
+
+  if (!s.onboarded) return <ErrorBoundary><Onboarding /></ErrorBoundary>;
+
+  // Rest reminder: based on real practice time in this sitting.
+  const since = Math.max(sessionStart, restDismissedAt);
+  const practisedMin = s.attempts.filter((a) => a.ts >= since).reduce((m, a) => m + a.practiceSec, 0) / 60;
+  const elapsedMin = (Date.now() - since) / 60000;
+  const showRest = s.settings.restReminderMin > 0 && practisedMin > 2 && elapsedMin >= s.settings.restReminderMin;
+
+  return (
+    <div className="shell">
+      <nav className="nav" aria-label="Main">
+        <div className="brand"><Logo /><span className="brand-name">Vocalis</span></div>
+        {NAV.map((n) => (
+          <a key={n.id} href={`#/${n.id}`} className={`nav-item ${page === n.id ? 'active' : ''}`} aria-current={page === n.id ? 'page' : undefined} data-testid={`nav-${n.id}`}>
+            <span className="nav-icon" aria-hidden>{n.icon}</span><span className="nav-label">{n.label}</span>
+          </a>
+        ))}
+      </nav>
+      <main className="main">
+        {showRest && (
+          <div className="banner info rest" role="status">
+            <span>You have been practising for about {Math.round(elapsedMin)} minutes. Take a few minutes of quiet and a sip of water — voices learn in short, rested sessions. Stop for the day if anything feels strained.</span>
+            <button className="btn small" onClick={() => setRestDismissedAt(Date.now())}>OK</button>
+          </div>
+        )}
+        {store.storageError && <div className="banner bad" role="alert">{store.storageError}</div>}
+        <ErrorBoundary key={page}>
+          {page === 'home' && <Home />}
+          {page === 'learn' && <Learn path={route.slice(1)} />}
+          {page === 'studio' && <Studio />}
+          {page === 'songs' && <Songs songId={route[1]} />}
+          {page === 'progress' && <Progress />}
+          {page === 'coach' && <Coach />}
+          {page === 'settings' && <SettingsPage />}
+          {!NAV.some((n) => n.id === page) && <div className="page"><div className="card"><h2>Page not found</h2><a className="btn primary" href="#/home">Go Home</a></div></div>}
+        </ErrorBoundary>
+      </main>
+    </div>
+  );
+}

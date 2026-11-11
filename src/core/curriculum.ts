@@ -1,0 +1,389 @@
+/**
+ * The Vocalis curriculum. Every lesson has an objective, an explanation, a demonstration to listen to,
+ * measured exercises with required passing repetitions, optional self-checks (clearly not measured),
+ * completion criteria and a next step.
+ */
+import { ex, generateExercise } from './exercises';
+import type { AppState, ExerciseSpec } from './types';
+
+export type Pathway = 'beginner' | 'intermediate' | 'advanced' | 'mastery';
+export interface LessonItem { key: string; spec: ExerciseSpec; reps: number; note?: string }
+export interface Lesson {
+  id: string; pathway: Pathway; number: number; title: string; minutes: number;
+  objective: string; explain: string[]; demo: string;
+  items: LessonItem[];
+  /** Things only the learner can judge. Shown as "self-check — not measured". */
+  checks: { key: string; text: string }[];
+  criteria: string; next: string;
+}
+
+const it = (spec: ExerciseSpec, reps: number, note?: string): LessonItem => ({ key: spec.id, spec, reps, note });
+const g = generateExercise;
+
+export const LESSONS: Lesson[] = [
+  // ------------------------------------------------------------------ Beginner
+  {
+    id: 'b01', pathway: 'beginner', number: 1, title: 'Understanding pitch and notes', minutes: 6,
+    objective: 'Know what “higher”, “lower”, “flat” and “sharp” mean, and find the notes that are comfortable for your voice.',
+    explain: [
+      'Pitch is how high or low a sound is. Physically it is the speed of vibration, measured in hertz (Hz): the A above middle C vibrates 440 times a second.',
+      'Music names pitches with letters (A to G) plus an octave number, so A3 is one octave below A4 and vibrates exactly half as fast (220 Hz).',
+      'The distance between neighbouring piano keys is a semitone, and each semitone is divided into 100 cents. When Vocalis says you are “20 cents flat” you are a fifth of a semitone below the target — close, but audibly under.',
+      'Before any exercise, Vocalis needs to know which notes are easy for you. It never guesses: the first exercise simply listens to your relaxed speaking-pitch “ahh” and a small slide below and above it.',
+    ],
+    demo: 'Press Listen on each exercise to hear its reference tone. These are synthesizer tones that mark the pitch — they are not a human voice.',
+    items: [it(ex.range(), 1, 'Sets the comfortable span every later exercise is placed in.'), it(ex.match(0, 1, 'b01-home'), 1)],
+    checks: [{ key: 'hilo', text: 'I played two different reference notes and could tell which one was higher.' }],
+    criteria: 'Range check recorded, and your home note matched once with a score of 70 or more.',
+    next: 'Lesson 2 turns matching one note into a reliable habit.',
+  },
+  {
+    id: 'b02', pathway: 'beginner', number: 2, title: 'Matching a single note', minutes: 8,
+    objective: 'Sing back one reference note within 50 cents, repeatedly.',
+    explain: [
+      'Matching pitch is a loop between ear and voice: hear the note, imagine it, sing, compare, adjust. Most “off-key” singing is a skipped step in that loop — usually singing before the note is clearly imagined.',
+      'Use this routine every time: listen to the whole reference; stay silent for one second and hear it in your head; sing softly on “ahh”; watch the line. If the line is under the band, glide up slowly until it sits inside.',
+      'Gliding to find the note is not cheating. Over days, the glide gets shorter until you land on the note directly.',
+    ],
+    demo: 'Listen to the reference, then use the live line: the green band is the target, your voice is the moving trace.',
+    items: [it(ex.match(0, 1, 'b02-home'), 3), it(ex.match(2, 1, 'b02-up2'), 2)],
+    checks: [],
+    criteria: 'Home note matched three times and a second note twice, each scoring 70 or more.',
+    next: 'Lesson 3 trains your ear to hold a note in memory before you sing it.',
+  },
+  {
+    id: 'b03', pathway: 'beginner', number: 3, title: 'Listening and reproducing notes', minutes: 8,
+    objective: 'Reproduce notes above and below your home note from memory, without the reference sounding while you sing.',
+    explain: [
+      'Now the notes move. Each one is a few semitones away from your home note, in either direction.',
+      'Do not sing along with the reference. Let it finish, count “one-two” silently while replaying it in your mind, and only then sing. That short silence is where pitch memory is built.',
+      'If you miss, look at whether you were flat or sharp and by how much, play the reference again and correct in that direction. A measured miss followed by a correction teaches more than a lucky hit.',
+    ],
+    demo: 'Each exercise plays a single reference tone at a new pitch.',
+    items: [it(ex.match(-2, 1, 'b03-down2'), 2), it(ex.match(3, 1, 'b03-up3'), 2), it(ex.match(5, 2, 'b03-up5'), 2)],
+    checks: [{ key: 'silent', text: 'I waited and imagined each note before singing it.' }],
+    criteria: 'Three different notes matched twice each.',
+    next: 'Lesson 4 is about keeping a note still once you have found it.',
+  },
+  {
+    id: 'b04', pathway: 'beginner', number: 4, title: 'Pitch stability', minutes: 8,
+    objective: 'Hold a note for 5 seconds with less than about ±25 cents of wobble.',
+    explain: [
+      'Finding a note and keeping it are different skills. Stability is measured as how much your pitch spreads around its centre once the note has settled, and whether it slowly drifts up or down.',
+      'Steady notes come from steady air and steady volume. Sing at a medium-soft level, and think of the sound travelling forward in a straight line rather than being pushed.',
+      'Drifting downward near the end is very common. If Vocalis reports a downward slide, shorten the note, sing a little softer, and keep the last second as bright as the first.',
+    ],
+    demo: 'The reference is one long, level tone. Your goal is a flat line inside the band.',
+    items: [it(ex.sustain(3, 1, 'stability', 'b04-3s'), 2), it(ex.sustain(5, 2, 'stability', 'b04-5s'), 2)],
+    checks: [],
+    criteria: 'Two steady 3-second notes and two steady 5-second notes.',
+    next: 'Lesson 5 looks at the breath that powers a steady note.',
+  },
+  {
+    id: 'b05', pathway: 'beginner', number: 5, title: 'Breath management', minutes: 8,
+    objective: 'Breathe low and quietly, and release air evenly enough to sustain a note for 6 seconds.',
+    explain: [
+      'Singing uses a slower, more even out-breath than speaking. Stand or sit tall, let your shoulders stay down, and let the breath come in low so that your belly and lower ribs widen. A quiet breath is usually a relaxed one.',
+      'Try it without sound first: breathe in for 3 counts, then hiss “sss” evenly for 8 counts. The hiss should be as loud at count 8 as at count 1.',
+      'Vocalis cannot see or measure your breathing. What it can measure is the result: how long you hold a steady pitch on one breath. Treat that number as a rough proxy, not as a breathing score.',
+    ],
+    demo: 'Listen to the length of the reference, breathe in calmly, then sing.',
+    items: [it(ex.sustain(4, 1, 'breath', 'b05-4s'), 2), it(ex.sustain(6, 2, 'breath', 'b05-6s'), 2)],
+    checks: [
+      { key: 'hiss', text: 'I did the silent in-3, hiss-8 exercise three times with an even hiss.' },
+      { key: 'shoulders', text: 'My shoulders stayed relaxed and low while I breathed in.' },
+    ],
+    criteria: 'Two 4-second and two 6-second holds, plus the hiss exercise.',
+    next: 'Lesson 6 builds a short warm-up you can use every day.',
+  },
+  {
+    id: 'b06', pathway: 'beginner', number: 6, title: 'Gentle vocal warm-ups', minutes: 7,
+    objective: 'Learn a 3-minute warm-up routine that you use before every practice.',
+    explain: [
+      'A warm-up is light, quiet, and gets the voice moving through easy pitches before anything demanding. Two minutes of gentle sound beats ten minutes of pushing.',
+      'The routine: (1) hum “mmm” on your home note for a few seconds, lips closed and loose; (2) lip trills or a soft “oo” sliding slowly up and down like a siren; (3) the same siren a little wider, only as far as it stays easy.',
+      'Singing should never hurt. If you feel pain, scratchiness or strain, stop, rest and drink some water. If hoarseness or discomfort lasts more than a couple of weeks, see a doctor or a qualified voice specialist — an app cannot assess that.',
+    ],
+    demo: 'There is no fixed target for the siren: the display simply shows the path your voice takes.',
+    items: [it(ex.match(0, 1, 'b06-hum'), 1, 'Hum this one with closed lips instead of “ahh”.'), it(ex.glide(5, 'b06-siren'), 2), it(ex.glide(7, 'b06-siren-wide'), 1)],
+    checks: [{ key: 'easy', text: 'Everything in this warm-up felt easy and free of strain.' }],
+    criteria: 'One hummed match and three smooth sirens.',
+    next: 'Lesson 7 connects notes together smoothly.',
+  },
+  {
+    id: 'b07', pathway: 'beginner', number: 7, title: 'Smooth transitions between notes', minutes: 9,
+    objective: 'Move between neighbouring notes in time and land each one inside the target band.',
+    explain: [
+      'Melodies are made of moves between notes. A clean move arrives on the new note on time and settles quickly, without overshooting or sagging.',
+      'These patterns use a count-in of four clicks, then a moving line that shows exactly when to change notes. Sing “la” and keep the air flowing through the change — do not stop the sound between notes.',
+      'After each take, Vocalis tells you which notes were furthest off and whether the higher ones tend to run flat. Fix the worst note first.',
+    ],
+    demo: 'Press Listen to hear the pattern at tempo; use Slow to hear it at 70% speed.',
+    items: [it(g('transitions', 1), 2), it(g('transitions', 2, 0), 2), it(g('transitions', 2, 1), 1)],
+    checks: [],
+    criteria: 'Five passing takes across three stepwise patterns.',
+    next: 'Lesson 8 isolates rhythm so that timing gets its own attention.',
+  },
+  {
+    id: 'b08', pathway: 'beginner', number: 8, title: 'Rhythm and timing', minutes: 8,
+    objective: 'Place eight sounds evenly on a steady beat, within about ±40 ms.',
+    explain: [
+      'Rhythm is when sounds start. The beat is the steady pulse you would tap your foot to; tempo is how fast it goes, in beats per minute (bpm).',
+      'In these exercises pitch is ignored. You say a short “ta” on each marker and Vocalis measures the start of each sound. It reports evenness (how tightly your sounds follow a regular pulse) and whether you gradually rush or drag.',
+      'Your device adds an unknown delay between the click you hear and the sound it records. Vocalis removes any constant offset before scoring, so only your evenness counts.',
+    ],
+    demo: 'Listen plays the clicks you should line up with. During recording the click is silent unless you enable “I am using headphones” in Settings — otherwise the microphone would hear the click instead of you.',
+    items: [it(g('rhythm', 1), 2), it(g('rhythm', 2), 2)],
+    checks: [{ key: 'tap', text: 'I kept a small physical pulse (tap or nod) going through the exercise.' }],
+    criteria: 'Two takes of four beats and two takes of eight beats, each scoring 70 or more.',
+    next: 'Lesson 9 covers the shape of the sound: vowels, hum and consonants.',
+  },
+  {
+    id: 'b09', pathway: 'beginner', number: 9, title: 'Resonance and articulation', minutes: 9,
+    objective: 'Keep pitch steady while changing vowels, and start consonants crisply on the beat.',
+    explain: [
+      'Resonance is how the sound is shaped after it leaves the vocal folds. A simple way to explore it: hum “mmm”, notice any buzzing around the lips and nose, then open to “mah” while trying to keep that same easy buzz.',
+      'Articulation is the clarity of vowels and consonants. Sing “ah – eh – ee – oh – oo” on one note: the jaw stays loose, the tongue and lips do the work, and the pitch should not move as the vowel changes.',
+      'Honest limit: Vocalis measures pitch and timing, not tone quality. The exercises below check that your pitch stays steady through vowel changes and that your consonants land on time. The feel of resonance is yours to observe.',
+    ],
+    demo: 'One sustained reference tone for the vowel chain; clicks for the consonant exercise.',
+    items: [
+      it(ex.sustain(5, 2, 'stability', 'b09-vowels'), 2, 'Sing “ah-eh-ee-oh-oo” slowly across the hold, keeping the line flat.'),
+      it(ex.rhythm('b09-consonants', 'Crisp consonants', [1, 1, 1, 1, 1, 1, 1, 1], 76, 2), 2, 'Alternate “ta” and “pa”.'),
+    ],
+    checks: [
+      { key: 'buzz', text: 'I hummed, opened to “mah”, and noticed where I felt vibration (self-observation).' },
+      { key: 'jaw', text: 'My jaw stayed loose while the vowels changed.' },
+    ],
+    criteria: 'Two steady vowel chains and two crisp consonant takes.',
+    next: 'Lesson 10 combines pitch and rhythm in short tunes.',
+  },
+  {
+    id: 'b10', pathway: 'beginner', number: 10, title: 'Singing short melodies', minutes: 10,
+    objective: 'Sing two short original melodies with correct pitches and timing.',
+    explain: [
+      'A melody is pitch and rhythm together. Learn it in the order ears learn best: listen to the whole thing twice, sing it slowly, then at tempo.',
+      'If one note keeps missing, do not repeat the whole tune. Use Slow, and practise only the move into that note until it lands twice in a row.',
+      'Timing is scored relative to your own average delay, so focus on changing notes when the line reaches each bar.',
+    ],
+    demo: 'Listen at full speed, then Slow. The note names are shown on the bars.',
+    items: [it(g('melody', 1), 2), it(g('melody', 2), 2)],
+    checks: [],
+    criteria: 'Each melody passed twice.',
+    next: 'Lesson 11 adds expression on top of accurate notes.',
+  },
+  {
+    id: 'b11', pathway: 'beginner', number: 11, title: 'Expressive singing', minutes: 9,
+    objective: 'Change volume and phrasing on purpose without losing pitch accuracy.',
+    explain: [
+      'Expression is deliberate variation: louder and softer, smooth or detached, where you breathe, which word you lean on. It only works when the notes underneath stay true.',
+      'Take the melody you already know and sing it three ways: quietly as if not to wake someone; warmly and fuller; then starting soft and growing to the highest note before relaxing.',
+      'Vocalis does not score expression — that is a musical judgment, and yours to make. It checks that your pitch stays accurate while you vary the delivery, which is the hard part.',
+    ],
+    demo: 'The reference plays the notes plainly. The shaping is up to you.',
+    items: [it({ ...g('melody', 2), id: 'b11-soft', title: 'Little hill — sung softly' }, 1), it({ ...g('melody', 2), id: 'b11-grow', title: 'Little hill — grow to the top note' }, 1), it({ ...g('melody', 3), id: 'b11-valley' }, 1)],
+    checks: [
+      { key: 'three', text: 'I sang the phrase in three clearly different ways.' },
+      { key: 'breath', text: 'I chose where to breathe before singing, instead of running out.' },
+    ],
+    criteria: 'Three passing takes while varying volume and phrasing.',
+    next: 'Lesson 12 moves these skills into real songs.',
+  },
+  {
+    id: 'b12', pathway: 'beginner', number: 12, title: 'Applying the skills to songs', minutes: 12,
+    objective: 'Learn a complete short song phrase by phrase and perform it end to end.',
+    explain: [
+      'Songs are learned in pieces. In Songs mode each tune is split into phrases: listen, sing it slowly, record, look at which notes missed, repeat the weak phrase, then join the phrases.',
+      'Pick a key that suits you. Vocalis places every song inside your measured comfortable range and lets you nudge it up or down a semitone at a time.',
+      'The phrases below come from a well-known public-domain tune. When they pass, open Songs and perform the whole thing — or try a sarali varisai if you are learning Carnatic music.',
+    ],
+    demo: 'Listen to each phrase; Slow plays it at 70% speed.',
+    items: [
+      it(ex.pattern('b12-p1', 'Song phrase 1', [0, 0, 7, 7, 9, 9, 7], [1, 1, 1, 1, 1, 1, 2], 84, 2, 'melody'), 2),
+      it(ex.pattern('b12-p2', 'Song phrase 2', [5, 5, 4, 4, 2, 2, 0], [1, 1, 1, 1, 1, 1, 2], 84, 2, 'melody'), 2),
+    ],
+    checks: [{ key: 'song', text: 'I performed one full song in Songs mode.' }],
+    criteria: 'Both phrases passed twice and one full song performed.',
+    next: 'You have finished the beginner pathway. Continue with the intermediate lessons, and keep using Practice Studio for daily adaptive work.',
+  },
+  // ------------------------------------------------------------------ Intermediate
+  {
+    id: 'i01', pathway: 'intermediate', number: 1, title: 'Intervals: thirds and fifths', minutes: 10,
+    objective: 'Sing skips of a third and a fifth accurately, not just neighbouring steps.',
+    explain: [
+      'An interval is the distance between two notes. Steps are easy to feel; skips need a clear mental target because the voice cannot slide through the notes in between.',
+      'A major third (4 semitones) is the first two notes of many bugle calls; a perfect fifth (7 semitones) is the wide, open leap. Hear the top note before you leave the bottom one.',
+      'Tolerance tightens here to ±40 cents, so near misses that passed earlier now show up.',
+    ],
+    demo: 'Listen for the size of each skip before singing.',
+    items: [it(g('transitions', 3, 0), 2), it(g('transitions', 3, 1), 2), it(g('transitions', 4, 1), 1)],
+    checks: [], criteria: 'Five passing takes across thirds, the triad and the fifth.',
+    next: 'Next: longer phrases and planning your breath.',
+  },
+  {
+    id: 'i02', pathway: 'intermediate', number: 2, title: 'Longer phrases and breath planning', minutes: 10,
+    objective: 'Sustain 8 seconds steadily and carry a ten-note phrase on planned breaths.',
+    explain: [
+      'Longer phrases are won before they start: a calm, low breath and a decision about where the next breath goes.',
+      'Do not try to save air by singing weakly; an even, moderate flow lasts longer than a held-back one.',
+      'If the end of the phrase sinks flat, shorten the phrase by one note, get it right, then add the note back.',
+    ],
+    demo: 'Listen to the full phrase and mark your breath point.',
+    items: [it(ex.sustain(8, 3, 'breath', 'i02-8s'), 2), it(g('melody', 3), 2)],
+    checks: [{ key: 'plan', text: 'I decided my breath points before each take.' }],
+    criteria: 'Two 8-second holds and two passing takes of the phrase.',
+    next: 'Next: rhythm with long and short notes.',
+  },
+  {
+    id: 'i03', pathway: 'intermediate', number: 3, title: 'Rhythm with long and short notes', minutes: 9,
+    objective: 'Keep an even pulse through mixed note lengths and eighth notes.',
+    explain: [
+      'When note lengths change, the pulse underneath must not. Count the beat silently (“1-and-2-and”) and place sounds on the counts.',
+      'Long notes tempt you to come in early on the next sound; short notes tempt you to rush. Vocalis reports both as a drift in milliseconds per beat.',
+    ],
+    demo: 'Listen to the click pattern first; the markers show long and short gaps.',
+    items: [it(g('rhythm', 3), 2), it(g('rhythm', 4), 2)],
+    checks: [], criteria: 'Two passing takes of each pattern.',
+    next: 'Next: swara foundations for Indian classical singing.',
+  },
+  {
+    id: 'i04', pathway: 'intermediate', number: 4, title: 'Swara foundations', minutes: 12,
+    objective: 'Sing the seven swaras from your own Sa, ascending and descending, in Mayamalavagowla and Mohanam.',
+    explain: [
+      'Indian classical music names notes relative to a tonic you choose: Sa. Ri, Ga, Ma, Pa, Dha and Ni are positions above it, so the same exercise works in any key. Set your Sa in Settings; Vocalis suggests one from your measured range.',
+      'Carnatic students traditionally begin with sarali varisai in the raga Mayamalavagowla (S r G m P d N S). Mohanam (S R G P D S) is a five-note raga heard in countless Telugu songs.',
+      'Swara positions are not always the same as piano tuning. In Settings you can switch swara exercises between equal temperament and a just-intonation tuning based on simple ratios from Sa. Gamakas (the oscillations that give ragas their character) are not evaluated; here you are training plain, steady swara positions.',
+    ],
+    demo: 'Listen to the scale from your Sa. Sing the swara names.',
+    items: [
+      it(ex.swara('i04-mmg-up', 'Mayamalavagowla — arohana', [0, 1, 4, 5, 7, 8, 11, 12], 2, 72, 3), 2),
+      it(ex.swara('i04-mmg-down', 'Mayamalavagowla — avarohana', [12, 11, 8, 7, 5, 4, 1, 0], 2, 72, 3), 2),
+      it(ex.swara('i04-mohanam', 'Mohanam — up and down', [0, 2, 4, 7, 9, 12, 9, 7, 4, 2, 0], 2, 76, 3), 1),
+    ],
+    checks: [], criteria: 'Five passing takes across the two ragas.',
+    next: 'Continue with the varisai in Songs mode, then the advanced pathway.',
+  },
+  // ------------------------------------------------------------------ Advanced
+  {
+    id: 'a01', pathway: 'advanced', number: 1, title: 'Scale agility', minutes: 10,
+    objective: 'Sing a full major scale and an octave arpeggio at tempo within ±30 cents.',
+    explain: [
+      'Agility is accuracy at speed. Each note now lasts less than a second, so there is no time to slide into it.',
+      'Practise at Slow until the take passes, then at tempo. Speed built on inaccurate notes just makes the inaccuracy faster.',
+    ],
+    demo: 'Listen at tempo and at Slow.',
+    items: [it(g('transitions', 4, 0), 2), it(g('transitions', 5), 2)],
+    checks: [], criteria: 'Two passing takes each of the arpeggio and the scale.',
+    next: 'Next: precision tuning.',
+  },
+  {
+    id: 'a02', pathway: 'advanced', number: 2, title: 'Precision tuning', minutes: 10,
+    objective: 'Match and hold notes within ±25 cents for 12 seconds.',
+    explain: [
+      'At ±25 cents the band is half as wide as where you started. This is where good amateur intonation lives.',
+      'Listen for “beating”: when two close pitches sound together you hear a slow pulsing that disappears when they agree. With headphones on, enable the guide tone in Settings and tune until the beating stops.',
+    ],
+    demo: 'One reference tone; a narrow band.',
+    items: [it(g('pitch', 5, 0), 2), it(g('pitch', 5, 1), 2), it(g('stability', 5), 1)],
+    checks: [], criteria: 'Four precise matches and one 12-second steady note.',
+    next: 'Next: advanced melody and syncopation.',
+  },
+  {
+    id: 'a03', pathway: 'advanced', number: 3, title: 'Wide melodies and syncopation', minutes: 12,
+    objective: 'Perform a thirteen-note melody spanning an octave, and an off-beat rhythm.',
+    explain: [
+      'Wide melodies combine everything: leaps, sustained tones, breath planning and timing.',
+      'Syncopation places sounds between the beats. Keep the main pulse in your body and let the off-beat sounds fall in the gaps.',
+    ],
+    demo: 'Listen several times before the first take.',
+    items: [it(g('melody', 4), 1), it(g('melody', 5), 2), it(g('rhythm', 5), 2)],
+    checks: [], criteria: 'Five passing takes.',
+    next: 'Move on to the Mastery pathway.',
+  },
+  // ------------------------------------------------------------------ Mastery
+  {
+    id: 'm01', pathway: 'mastery', number: 1, title: 'Dynamic control without losing pitch', minutes: 10,
+    objective: 'Grow from soft to loud and back on one note while the pitch stays within ±25 cents.',
+    explain: [
+      'This classical exercise (messa di voce) is a test of complete control: start very softly, swell to a full sound, then fade back — all on one breath and one pitch.',
+      'Most singers drift sharp as they get louder and flat as they get softer. Vocalis measures pitch steadiness through the whole note, so any drift shows up immediately.',
+      'Keep it healthy: the loudest point should feel full, never shouted. If it strains, make the peak softer.',
+    ],
+    demo: 'The reference is a single steady tone. The swell is yours to create.',
+    items: [
+      it({ ...ex.sustain(8, 5, 'stability', 'm01-swell'), title: 'Swell on one note (8 s)', instructions: 'Soft → loud → soft over eight seconds on “ah”, keeping the pitch line perfectly flat.', tolerance: 25 }, 3),
+    ],
+    checks: [{ key: 'healthy', text: 'The loudest point felt full and free, never forced.' }],
+    criteria: 'Three passing 8-second swells at ±25 cents.',
+    next: 'Next: agility at full tempo.',
+  },
+  {
+    id: 'm02', pathway: 'mastery', number: 2, title: 'Agility at speed', minutes: 10,
+    objective: 'Sing a fast two-octave-style run cleanly with every note inside ±25 cents.',
+    explain: [
+      'Agility is the ability to move quickly and precisely. In Carnatic music it underpins brighas; in Western singing, runs and coloratura.',
+      'Speed comes from accuracy, not effort. Practise slowly until the take passes, then increase tempo. Keep the sound light.',
+    ],
+    demo: 'Listen at Slow first, then at full tempo.',
+    items: [
+      it(ex.pattern('m02-run', 'Fast scale run', [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0], 0.5, 96, 5, 'transitions', { tolerance: 25 }), 2),
+      it(ex.pattern('m02-arp', 'Arpeggio with turn', [0, 4, 7, 12, 14, 12, 7, 4, 0], [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2], 96, 5, 'transitions', { tolerance: 25 }), 2),
+    ],
+    checks: [], criteria: 'Two passing takes of each run.',
+    next: 'Next: precise swaras in just intonation.',
+  },
+  {
+    id: 'm03', pathway: 'mastery', number: 3, title: 'Precision swaras', minutes: 12,
+    objective: 'Sing the Mayamalavagowla and Mohanam scales within ±25 cents of their positions.',
+    explain: [
+      'Switch the swara tuning in Settings to just intonation for this lesson. Positions such as Ga₃ sit about 14 cents lower than on a keyboard; a trained ear hears that as sweeter against the drone.',
+      'This lesson checks plain swara positions only. Gamakas — the oscillations that give ragas their life — are beyond what Vocalis measures; learn them with a teacher.',
+    ],
+    demo: 'Listen to each scale from your Sa.',
+    items: [
+      it(ex.swara('m03-mmg', 'Mayamalavagowla, up and down', [0, 1, 4, 5, 7, 8, 11, 12, 11, 8, 7, 5, 4, 1, 0], 1, 84, 5, { tolerance: 25 }), 2),
+      it(ex.swara('m03-mohanam', 'Mohanam, two octaves of phrases', [0, 2, 4, 7, 9, 12, 9, 7, 4, 2, 0], 1, 88, 5, { tolerance: 25 }), 2),
+    ],
+    checks: [{ key: 'just', text: 'I tried both equal and just tuning and listened for the difference.' }],
+    criteria: 'Two passing takes of each scale.',
+    next: 'Final lesson: performance consistency.',
+  },
+  {
+    id: 'm04', pathway: 'mastery', number: 4, title: 'Performance consistency', minutes: 15,
+    objective: 'Perform a full song and a long melody at ±25 cents, three times each, without a failed take in between.',
+    explain: [
+      'Mastery is not one great take — it is doing it every time. Professionals are judged by their worst performance, not their best.',
+      'Perform each piece three times in a row. If one fails, start the count again. Watch whether your scores stay consistent; consistency is the mark of mastery.',
+      'From here, keep a daily routine in Practice Studio, learn real repertoire in Songs, and work with a human teacher on tone, style and expression.',
+    ],
+    demo: 'Listen once, then perform.',
+    items: [
+      it({ ...g('melody', 5), id: 'm04-lantern', tolerance: 25 }, 3),
+      it({ ...ex.pattern('m04-twinkle', 'Full song: Twinkle (all lines)', [0, 0, 7, 7, 9, 9, 7, 5, 5, 4, 4, 2, 2, 0], [1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2], 96, 5, 'melody'), tolerance: 25 }, 3),
+      it({ ...g('breath', 5), id: 'm04-hold' }, 1),
+    ],
+    checks: [{ key: 'teacher', text: 'I have a plan for ongoing growth (daily practice, repertoire, and ideally a teacher).' }],
+    criteria: 'Three passing performances of each piece and one 14-second hold.',
+    next: 'You have completed the Vocalis curriculum. Keep your skills above 80% mastery — that is the final stage of the journey.',
+  },
+];
+
+export const PATHWAYS: { id: Pathway; name: string; blurb: string }[] = [
+  { id: 'beginner', name: 'Beginner', blurb: 'From finding your first note to singing a complete song.' },
+  { id: 'intermediate', name: 'Intermediate', blurb: 'Intervals, longer phrases, subdivided rhythm and swaras.' },
+  { id: 'advanced', name: 'Advanced', blurb: 'Agility, precision tuning and wide, syncopated melodies.' },
+  { id: 'mastery', name: 'Mastery', blurb: 'Dynamic control, agility at speed, precise swaras and consistent performance.' },
+];
+
+export interface LessonProgress { done: number; total: number; complete: boolean; started: boolean }
+export function lessonProgress(s: AppState, l: Lesson): LessonProgress {
+  const rec = s.lessons[l.id];
+  let done = 0, total = 0;
+  for (const i of l.items) { total += i.reps; done += Math.min(i.reps, rec?.passes[i.key] ?? 0); }
+  for (const c of l.checks) { total += 1; if (rec?.checks[c.key]) done += 1; }
+  return { done, total, complete: done >= total, started: done > 0 };
+}
+
+export function nextLesson(s: AppState): Lesson | null {
+  return LESSONS.find((l) => !lessonProgress(s, l).complete) ?? null;
+}

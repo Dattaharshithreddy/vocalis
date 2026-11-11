@@ -1,0 +1,6 @@
+{
+  "appId": "com.vocalis.singing",
+  "appName": "Vocalis",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false, "backgroundColor": "#0b0d14" }
+}
