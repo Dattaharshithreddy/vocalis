@@ -5,3 +5,6 @@ test-results
 playwright-report
 e2e/fixtures/*.wav
 test-results
+*.jks
+*.keystore
+keystore.properties

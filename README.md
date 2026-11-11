@@ -19,7 +19,12 @@ Open **http://localhost:5173**. Microphone access only works on `localhost` or H
 `npm run dev` starts the web app (Vite, port 5173) and the API (port 8787). Everything works without
 any API keys; keys only add the Claude-powered coach and YouTube search.
 
-### Optional keys (`cp .env.example .env`)
+### Optional keys
+
+Copy `.env.example` to `.env` in the project folder and fill in what you have. The server reads it at
+start-up; real environment variables win. Never put keys in `src/` — the browser bundle only ever calls
+`/api/*`. Check what the server found at `http://localhost:8787/api/health` (it reports availability and
+the chosen model, never the key).
 
 | Variable | Adds | Notes |
 |---|---|---|
@@ -28,13 +33,34 @@ any API keys; keys only add the Claude-powered coach and YouTube search.
 
 ## Android app
 
-Download the APK from the [latest release](../../releases/latest), open it on your phone, allow
-installing from that source, and allow the microphone when you first press Record. The phone app works
-offline for everything except YouTube (which needs internet); its coach is the built-in one.
+### Install on your phone
+
+1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.1.0.apk`.
+2. **If you installed v1.0.0 before, uninstall it first.** v1.0.0 was signed with a development key and
+   v1.1.0 with the release key; Android refuses to update across different keys ("App not installed").
+   Uninstalling deletes the app's saved progress — use *Settings → Export* in v1.0.0 first if you want it.
+3. Open the downloaded file and allow "Install unknown apps" for your browser or file manager when asked.
+4. Open Vocalis and allow the microphone when you first press Record.
+
+Package `com.vocalis.singing`, version 1.1.0 (code 3), Android 5.1+ (API 22), permissions: microphone,
+internet (YouTube only), audio settings. The phone app works offline for everything except YouTube; its
+coach is the built-in one (no server is bundled, so no API key is ever on the phone).
+
+Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.1.0.apk`; macOS/Linux: `shasum -a 256`):
+`3db830b60e66d0e7c73ea19264a52e478a15b783a3819bbb7c841f4d5fa40e50`.
+Signing certificate SHA-256: `e11a5bc81b757e97dbd538d7ee5e7f9967097af1d6d54e451aa44db447e1d08e`.
+
+### Build it yourself
 
 ```bash
-npm run build && npx cap sync android && cd android && ./gradlew assembleDebug
+npm run build && npx cap sync android
+cd android && ./gradlew assembleDebug      # debug build, signed with your local debug key
+cd android && ./gradlew assembleRelease    # release build (signed only if a key is configured)
 ```
+
+Release signing reads `~/.vocalis-signing/keystore.properties` (or the file named by
+`VOCALIS_KEYSTORE_PROPS`) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. The key is never
+in the repository. Without that file the release APK is built unsigned.
 
 ## Learn your first Telugu song
 
@@ -100,16 +126,55 @@ npm run build && npx cap sync android && cd android && ./gradlew assembleDebug
 | YouTube Data API search (server-side key, embeddable-only results) | ⚠️ implemented; not exercised (no key available here) |
 | YouTube inside the Android app's WebView | ⚠️ not verified on a device; YouTube may refuse embeds in WebViews (error 152/153), which the app explains |
 
-## Test and build results (last run on this machine)
+## Test and build results (last run on this machine, 2026-11-11)
 
 - `npm run typecheck`, `npm run build`: clean.
-- `npm test`: **159 passed** across 5 files — pitch detection, analysis and scoring, learning engine,
-  journey/concepts/ear training, and the YouTube studio (URL parsing, timestamps, section repeat,
-  player errors, references, free-singing analysis, bleed labelling, persistence, teacher).
-- `npm run test:e2e`: **38 passed** — 19 tests each in Microsoft Edge and Google Chrome, with a fake
-  microphone and, for the 10 studio tests, a mocked YouTube IFrame API.
-- `npm run test:e2e:real`: **1 passed** in Edge and in Chrome — real YouTube player, real oEmbed title,
-  real playback clock and section repeat on a public embeddable video.
+- `npm test`: **174 passed** across 6 files — pitch detection, analysis and scoring, learning engine,
+  journey/concepts/ear training, the YouTube studio, and voice-like signals (vibrato, jitter/shimmer,
+  breathy and quiet singing, crescendo, octave traps from E2 to A5, background music, honest feedback).
+- `npm run test:e2e`: **37 of 38 passed** in the last full run (19 tests each in Edge and Chrome, fake
+  microphone, mocked YouTube IFrame API for the studio tests). The one failure ("zero-to-master" in Chrome)
+  is timing-sensitive under parallel load: it passed 4 of 4 times when run on its own, and it had passed
+  in the previous full run.
+- `npm run test:e2e:real`: **passed** in Edge and Chrome against the dev server, and in Edge and Chrome
+  against the production server (`REAL_TARGET=prod`, real CSP and referrer headers) — real YouTube player,
+  real oEmbed title, real playback clock and section repeat on one public embeddable video.
+- Android: `assembleRelease` built and `apksigner verify` passed (v1 + v2 signatures, not debuggable,
+  contains the current web bundle).
+
+**Not verified:** a real Android phone or emulator (none was available), YouTube inside the Android
+WebView, a real human voice, the Claude coach with a real key, YouTube search with a real key.
+
+## Testing with your own voice
+
+Use a quiet room, a phone or laptop microphone 20–30 cm away, and no headphones unless the step says so.
+
+| # | Do this | Expect |
+|---|---|---|
+| 1 | Onboarding range check: slide from your lowest comfortable note to your highest | A range that matches what you feel; nothing assumed before you sang |
+| 2 | Practice → match a note: sing it as steadily as you can | "In tune" within roughly ±20 cents; the live line sits on the target |
+| 3 | Same note, deliberately a little flat, then sharp | The result says flat/sharp, by about the amount you moved |
+| 4 | Same note very softly, then loudly | Pitch score about the same; loudness is not counted as pitch |
+| 5 | Sing the right note an octave lower | Recognised as the right note an octave away, not as wrong |
+| 6 | Hold a long note with natural vibrato, then straight | Pitch correct both times; steadiness lower with vibrato (known limitation) |
+| 7 | Press Record and stay silent; then talk instead of singing | "Could not measure" / unreliable; no score |
+| 8 | Play music from a speaker and sing over it | Expect lower confidence; results with music are not trustworthy |
+| 9 | Song studio: one section, Listen-then-sing, then add swaras and repeat | First take labelled *not compared*; second take scored note by note |
+
+If a result looks wrong, Settings → Export saves the measured numbers (never audio) so they can be checked.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "Microphone blocked" in the browser | Allow the microphone in the address-bar site settings; use `localhost` or HTTPS |
+| "Microphone blocked" on Android | Android Settings → Apps → Vocalis → Permissions → Microphone → Allow |
+| "App not installed" when updating from v1.0.0 | Uninstall v1.0.0 first (different signing key) |
+| YouTube: "The owner does not allow playback in other apps" (101/150) | Try another upload of the song, or play it in YouTube and use the studio for the rest |
+| YouTube error 152/153 inside the Android app | YouTube refused the in-app player; use *Open on YouTube*. Please report it — this is unverified on devices |
+| Coach says "Built-in coach (AI unavailable …)" | No `ANTHROPIC_API_KEY`, key rejected, or rate-limited; the message says which. The built-in coach still answers |
+| "YouTube search is not configured" | Set `YOUTUBE_API_KEY`, or paste a link (always works) |
+| Every take says "could not measure" | Wrong input device, mic too far, or a noisy room; check the OS input level |
 
 ## Known limitations
 
@@ -142,7 +207,7 @@ npm run build && npx cap sync android && cd android && ./gradlew assembleDebug
 | `npm run dev` | Web app + API with reload |
 | `npm test` | Unit and integration tests |
 | `npm run test:e2e` | Browser tests in Edge and Chrome (`PW_CHANNEL=msedge` for one) |
-| `npm run test:e2e:real` | Real-network YouTube check |
+| `npm run test:e2e:real` | Real-network YouTube check (`REAL_TARGET=prod` to use the production server) |
 | `npm run build` / `npm start` | Production build / serve app + API |
 
 ## Deployment

@@ -124,7 +124,7 @@ export function createApp(provider: LLMProvider) {
       res.writeHead(200, {
         'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
         'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
+        'Referrer-Policy': 'strict-origin-when-cross-origin', // YouTube's player needs the embedding origin; paths are never sent
         'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
         // The official YouTube player is allowed (script + iframe); nothing else from outside.
         'Content-Security-Policy': "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: https://i.ytimg.com; connect-src 'self' https://www.youtube.com; frame-ancestors 'none'",
