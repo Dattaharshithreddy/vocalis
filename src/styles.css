@@ -349,7 +349,12 @@ textarea { resize: vertical; font-family: inherit; }
 .song-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 1.7rem; }
 .flow { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0; flex-wrap: wrap; counter-reset: f; }
 .flow li { counter-increment: f; font-size: 0.78rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--field); color: var(--muted); border: 1px solid var(--line); }
-.flow li::before { content: counter(f) ' '; opacity: 0.6; }
+.flow li { padding: 0; }
+.flow li button { all: unset; cursor: pointer; display: block; padding: 5px 11px; border-radius: inherit; }
+.flow li button:focus-visible { outline: 2px solid var(--accent, #a78bfa); outline-offset: 2px; }
+.flow li button::before { content: counter(f) ' '; opacity: 0.6; }
+.flow-hint { margin: 6px 0 0; min-height: 1.2em; }
+.scroll-target { scroll-margin-top: 12px; }
 .flow li.done { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
 .flow li.now { background: var(--grad); color: #fff; border-color: transparent; }
 .yt-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; }
@@ -387,5 +392,20 @@ textarea { resize: vertical; font-family: inherit; }
   .song-title { font-size: 1.35rem; }
   .yt-songs { grid-template-columns: minmax(0, 1fr); }
   .yt-song img { width: 110px; height: 62px; }
-  .flow li { font-size: 0.7rem; padding: 4px 8px; }
+  .flow li { font-size: 0.7rem; }
+  .flow li button { padding: 4px 8px; }
 }
+
+/* Top bar: back / forward and explanation languages */
+.topbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 auto 10px; max-width: 1100px; }
+.topbar .grow { flex: 1; }
+.topbar .nav-arrow:disabled { opacity: 0.35; }
+.lang-toggle { display: flex; gap: 6px; }
+.lang-toggle .chip { padding: 4px 10px; font-size: 0.85rem; }
+@media (max-width: 420px) { .topbar-label { display: none; } }
+
+/* Telugu / Kannada explanations */
+.explain { margin: 8px 0; display: grid; gap: 6px; }
+.explain-line { margin: 0; padding: 8px 10px; border-left: 3px solid var(--accent, #a78bfa); background: color-mix(in srgb, var(--field) 70%, transparent); border-radius: 8px; font-size: 0.95rem; line-height: 1.6; }
+.explain-tag { display: inline-block; font-size: 0.72rem; font-weight: 700; margin-right: 8px; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--muted); }
+.point .explain { margin-top: 6px; }

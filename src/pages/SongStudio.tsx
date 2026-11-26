@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAudioContext, playSequence, stopAllAudio } from '../audio/synth';
 import { ExerciseRunner } from '../components/ExerciseRunner';
+import { Explain } from '../components/Explain';
 import { fetchOEmbed, PS, useYouTube } from '../components/useYouTube';
 import {
   EVIDENCE_LABEL, hasTelugu, midiReference, nextRecommendation, notesReference, referenceNotes, sectionAttempts, sectionSpec,
@@ -55,10 +56,31 @@ function Studio({ song }: { song: YtSong }) {
   const stepIdx = !sel ? 2 : !listened && !attempts.length ? 3 : !attempts.length ? 4 : 6;
   const problem = ps.status === 'error' ? (ps.errorCode != null ? explainPlayerError(ps.errorCode) : { title: 'The YouTube player did not load', detail: ps.loadError ?? '', canOpenOnYouTube: true }) : null;
 
+  // The step chips are shortcuts: each one scrolls to (and if needed opens) the part of the page for that step.
+  const topRef = useRef<HTMLElement>(null), editorRef = useRef<HTMLDivElement>(null), workRef = useRef<HTMLElement>(null);
+  const [stepMsg, setStepMsg] = useState<string | null>(null);
+  const show = (r: React.RefObject<HTMLElement | null>) => requestAnimationFrame(() => r.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const goStep = (i: number) => {
+    setStepMsg(null);
+    if (i <= 1) return show(i === 0 ? topRef : (frame as React.RefObject<HTMLElement | null>));
+    if (i === 7) { setSelId(null); setStepMsg('Mark the next line: set its start and end, then “Save section”.'); return show(editorRef); }
+    if (!sel) { setStepMsg(`Step ${i + 1} opens after you save a phrase. Do step 3 first: play the video, tap “Set start = now” and “Set end = now”, then “Save section”.`); return show(editorRef); }
+    if (i === 2 || i === 3) return show(editorRef);
+    setTab(i === 6 ? 'coach' : 'practice');
+    show(workRef);
+  };
+  const HINT = [
+    '', '',
+    'Step 3: play the video. When a line starts, tap “Set start = now”; when it ends, tap “Set end = now”. Then tap “Save section”.',
+    'Step 4: tap “▶ Play section” to hear the line (it repeats), then tap step 5.',
+    'Step 5: in Practise below, tap Record and sing the line.',
+    '', 'Your result is in Practise below. Ask the Teacher (step 7), sing again, or move to the next phrase (step 8).',
+  ];
+
   return (
     <div className="page">
       <a className="link" href="#/songs">← Songs</a>
-      <header className="song-head">
+      <header className="song-head" ref={topRef}>
         <div className="grow">
           <p className="eyebrow">Song Learning Studio</p>
           <EditableTitle song={song} />
@@ -71,8 +93,15 @@ function Studio({ song }: { song: YtSong }) {
       </header>
 
       <ol className="flow" aria-label="Learning steps">
-        {FLOW.map((f, i) => <li key={f} className={i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}>{f}</li>)}
+        {FLOW.map((f, i) => (
+          <li key={f} className={i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}>
+            <button type="button" onClick={() => goStep(i)} aria-current={i === stepIdx ? 'step' : undefined} data-testid={`flow-${i + 1}`}>{f}</button>
+          </li>
+        ))}
       </ol>
+      <p className="small muted flow-hint" role="status" data-testid="flow-hint">{stepMsg ?? HINT[stepIdx]}</p>
+      <Explain k={stepMsg?.startsWith('Step') ? 'studio.needPhrase' : stepMsg ? 'studio.step3' : ({ 2: 'studio.step3', 3: 'studio.step4', 4: 'studio.step5', 6: 'studio.step7' } as Record<number, string>)[stepIdx]} />
+      <Explain k="studio.how" />
 
       <div className="studio song-studio">
         <section className="card studio-main">
@@ -89,6 +118,7 @@ function Studio({ song }: { song: YtSong }) {
           </div>
           <PlayerBar yt={yt} />
           {problem && <p className="small muted">You can still use this song: play it elsewhere, type the section times below, add the melody as swaras or notes, and practise.</p>}
+          <div ref={editorRef} className="scroll-target" />
           <SectionEditor song={song} sel={sel} onSelect={setSelId} yt={yt} onListened={() => setListened(true)} />
         </section>
 
@@ -116,7 +146,7 @@ function Studio({ song }: { song: YtSong }) {
       </div>
 
       {sel && (
-        <section className="card">
+        <section className="card scroll-target" ref={workRef}>
           <div className="tabs inline" role="tablist">
             {([['practice', 'Practise'], ['reference', 'Reference melody'], ['words', 'Words & notes'], ['coach', 'Teacher (తెలుగు / English)']] as const).map(([id, name]) => (
               <button key={id} role="tab" aria-selected={tab === id} className={`tab ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)} data-testid={`stab-${id}`}>{name}</button>

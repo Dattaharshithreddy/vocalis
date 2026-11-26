@@ -5,6 +5,8 @@ import { tonicNote } from '../core/exercises';
 import { store, useAppState } from '../core/store';
 import { SKILLS, type SkillId } from '../core/types';
 import { Chips } from './Onboarding';
+import { toggleExplainLang } from '../components/Explain';
+import { EXPLAIN_LANGS } from '../i18n/explain';
 
 const STYLES = ['Telugu film songs', 'Carnatic', 'Hindustani', 'Devotional / bhajans', 'Bollywood', 'Pop', 'Rock', 'Folk', 'Western classical'];
 const LANGS = ['Telugu', 'Hindi', 'English', 'Tamil', 'Kannada', 'Malayalam', 'Sanskrit'];
@@ -47,6 +49,16 @@ export function SettingsPage() {
           <select value={set.restReminderMin} onChange={(e) => store.updateSettings({ restReminderMin: Number(e.target.value) })}>
             {[10, 15, 20, 30, 45].map((m) => <option key={m} value={m}>{m} minutes</option>)}<option value={0}>Never</option>
           </select></label>
+      </section>
+
+      <section className="card" data-testid="explain-settings">
+        <h2>Explanation languages</h2>
+        <p className="small muted">English is always shown. Turn on Telugu and/or Kannada to see a short explanation under lessons, concepts, studio steps and feedback. You can also switch them from the top bar on any screen.</p>
+        {EXPLAIN_LANGS.map((l) => (
+          <label key={l.id} className="checkline"><input type="checkbox" checked={set.explainLangs.includes(l.id)} onChange={() => toggleExplainLang(l.id)} data-testid={`set-lang-${l.id}`} />
+            <span><strong>{l.native}</strong> ({l.name})</span></label>
+        ))}
+        <p className="small muted">These explanations were written for Vocalis with AI help and have not yet been checked by a native-speaking music teacher. Numbers in measured feedback stay in English.</p>
       </section>
 
       <section className="card">

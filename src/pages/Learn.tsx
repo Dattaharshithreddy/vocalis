@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DemoButton, JourneyMap, kindLabel } from '../components/Bits';
 import { ExerciseRunner } from '../components/ExerciseRunner';
+import { Explain } from '../components/Explain';
 import { CONCEPTS, GROUPS, type Concept } from '../core/concepts';
 import { LESSONS, PATHWAYS, lessonProgress, type Lesson, type Pathway } from '../core/curriculum';
 import { EAR_GAMES, PASS_MARK, ROUNDS, makeRound, type EarGame } from '../core/ear';
@@ -154,6 +155,7 @@ function ConceptView({ concept: c }: { concept: Concept }) {
           <p className="eyebrow">{group.name} · concept {c.number} of {CONCEPTS.length} · {c.minutes} min</p>
           <h1>{c.title}</h1>
           <p className="lead">{c.hook}</p>
+          <Explain k={c.id} />
         </div>
       </header>
 
@@ -161,6 +163,7 @@ function ConceptView({ concept: c }: { concept: Concept }) {
         <section key={i} className="card prose">
           <h2><span className="sec-num">{i + 1}</span>{sec.heading}</h2>
           {sec.body.map((p, j) => <p key={j}>{p}</p>)}
+          <Explain k={`${c.id}.s${i}`} />
           {sec.steps && <ol className="steps">{sec.steps.map((st, j) => <li key={j}>{st}</li>)}</ol>}
           {sec.demos && (
             <div className="demos">
@@ -294,6 +297,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
         <p className="eyebrow">{lesson.pathway} · lesson {lesson.number}</p>
         <h1>{lesson.title}</h1>
         <p className="objective"><strong>Objective:</strong> {lesson.objective}</p>
+        <Explain k={lesson.id} />
         <div className="bar"><div className="bar-fill" style={{ width: `${(lp.done / lp.total) * 100}%` }} /></div>
         <p className="small muted">{lp.done} of {lp.total} steps complete</p>
       </header>

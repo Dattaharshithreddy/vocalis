@@ -119,6 +119,23 @@ test('choose a phrase: set start/end from the player, validate, play the section
   expect(JSON.stringify(stored)).not.toMatch(/blob:|base64/);
 });
 
+test('the numbered steps are tappable shortcuts and explain what to do before a phrase exists', async ({ page }) => {
+  await setup(page);
+  await openSong(page, `https://youtu.be/${ID}`);
+  await expect(page.locator('.fake-yt')).toBeVisible();
+  await expect(page.getByTestId('flow-hint')).toContainText('Set start = now');
+  await page.getByTestId('flow-5').click();
+  await expect(page.getByTestId('flow-hint')).toContainText('Step 5 opens after you save a phrase');
+  await makeSection(page, 'Line A', '0:10', '0:12');
+  await page.getByTestId('flow-7').click();
+  await expect(page.getByTestId('stab-coach')).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('flow-5').click();
+  await expect(page.getByTestId('stab-practice')).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('flow-8').click();
+  await expect(page.getByTestId('save-section')).toHaveText('Save section');
+  await expect(page.getByTestId('sec-label')).toHaveValue('');
+});
+
 test('Mode A (no reference): measured voice feedback, honestly labelled; sing-along warns about speaker bleed', async ({ page }) => {
   await setup(page);
   await openSong(page, `https://www.youtube.com/watch?v=${ID}`, 'My Telugu song');

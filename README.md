@@ -35,19 +35,19 @@ the chosen model, never the key).
 
 ### Install on your phone
 
-1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.1.0.apk`.
+1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.2.0.apk`. (If you have v1.1.x, it updates in place — same key, data kept.)
 2. **If you installed v1.0.0 before, uninstall it first.** v1.0.0 was signed with a development key and
-   v1.1.0 with the release key; Android refuses to update across different keys ("App not installed").
+   v1.1.0 and later with the release key; Android refuses to update across different keys ("App not installed").
    Uninstalling deletes the app's saved progress — use *Settings → Export* in v1.0.0 first if you want it.
 3. Open the downloaded file and allow "Install unknown apps" for your browser or file manager when asked.
 4. Open Vocalis and allow the microphone when you first press Record.
 
-Package `com.vocalis.singing`, version 1.1.0 (code 3), Android 5.1+ (API 22), permissions: microphone,
+Package `com.vocalis.singing`, version 1.2.0 (code 5), Android 5.1+ (API 22), permissions: microphone,
 internet (YouTube only), audio settings. The phone app works offline for everything except YouTube; its
 coach is the built-in one (no server is bundled, so no API key is ever on the phone).
 
-Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.1.0.apk`; macOS/Linux: `shasum -a 256`):
-`3db830b60e66d0e7c73ea19264a52e478a15b783a3819bbb7c841f4d5fa40e50`.
+Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.2.0.apk`; macOS/Linux: `shasum -a 256`):
+`767e1c8c6dc2cfd3ecd7ecaa20fc4d1caff196510ca7ad7fe6c625d89adef213`.
 Signing certificate SHA-256: `e11a5bc81b757e97dbd538d7ee5e7f9967097af1d6d54e451aa44db447e1d08e`.
 
 ### Build it yourself
@@ -61,6 +61,12 @@ cd android && ./gradlew assembleRelease    # release build (signed only if a key
 Release signing reads `~/.vocalis-signing/keystore.properties` (or the file named by
 `VOCALIS_KEYSTORE_PROPS`) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. The key is never
 in the repository. Without that file the release APK is built unsigned.
+
+### New in 1.2.0
+
+- **Back / Forward** buttons on every screen; the phone's Back button now returns to the previous screen (before, it closed the app).
+- **Telugu and Kannada explanations** (top bar తెలుగు / ಕನ್ನಡ, or *Settings → Explanation languages*): turn on either, both or neither. Shown under every concept section, every lesson objective, the Song Studio steps, and result headlines and tips. Written with AI help and not yet reviewed by a native-speaking music teacher; numbers in measured feedback stay in English.
+- **Song Studio steps 1–8 are tappable**, with a hint line saying what to do next.
 
 ## Learn your first Telugu song
 

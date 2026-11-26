@@ -178,6 +178,8 @@ export interface Settings {
   shareHistoryWithCoach: boolean;
   restReminderMin: number;
   difficultyOverride: Partial<Record<SkillId, number>>;
+  /** Extra explanation languages shown under the English text ('te' Telugu, 'kn' Kannada). */
+  explainLangs: ('te' | 'kn')[];
 }
 
 export interface SongPhrase { name: string; steps: Step[]; lyric?: string }

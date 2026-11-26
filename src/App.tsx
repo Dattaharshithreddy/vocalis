@@ -1,5 +1,6 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Logo } from './components/Bits';
+import { LangToggle } from './components/Explain';
 import { store, useAppState } from './core/store';
 import { Coach } from './pages/Coach';
 import { Home } from './pages/Home';
@@ -48,6 +49,26 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: string |
   }
 }
 
+type NavApi = { canGoBack?: boolean; canGoForward?: boolean };
+const navApi = () => (window as unknown as { navigation?: NavApi }).navigation;
+
+/** Back / forward through the screens you visited (also wired to the Android back button), plus explanation-language toggles. */
+function TopBar({ route }: { route: string[] }) {
+  const n = navApi();
+  // Without the Navigation API, assume back is possible once you have moved past the first screen.
+  const canBack = n?.canGoBack ?? window.history.length > 1;
+  const canFwd = n?.canGoForward ?? true;
+  return (
+    <div className="topbar" data-route={route.join('/')}>
+      <button type="button" className="btn small ghost nav-arrow" onClick={() => window.history.back()} disabled={!canBack} aria-label="Back" data-testid="nav-back">← Back</button>
+      <button type="button" className="btn small ghost nav-arrow" onClick={() => window.history.forward()} disabled={!canFwd} aria-label="Forward" data-testid="nav-forward">Forward →</button>
+      <span className="grow" />
+      <span className="small muted topbar-label">Explain in</span>
+      <LangToggle />
+    </div>
+  );
+}
+
 export function App() {
   const s = useAppState();
   const route = useRoute();
@@ -78,6 +99,7 @@ export function App() {
         ))}
       </nav>
       <main className="main">
+        <TopBar route={route} />
         {showRest && (
           <div className="banner info rest" role="status">
             <span>You have been practising for about {Math.round(elapsedMin)} minutes. Take a few minutes of quiet and a sip of water — voices learn in short, rested sessions. Stop for the day if anything feels strained.</span>

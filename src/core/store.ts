@@ -16,7 +16,7 @@ export const emptyProfile = (): Profile => ({
   range: null, homeMidi: null, tonicMidi: null, assessedAt: null,
 });
 export const defaultSettings = (): Settings => ({
-  theme: 'dark', tuning: 'equal', headphones: false, shareHistoryWithCoach: false, restReminderMin: 20, difficultyOverride: {},
+  theme: 'dark', tuning: 'equal', headphones: false, shareHistoryWithCoach: false, restReminderMin: 20, difficultyOverride: {}, explainLangs: [],
 });
 export const initialState = (): AppState => ({
   version: 1, onboarded: false, profile: emptyProfile(), settings: defaultSettings(), skills: initialSkills(),
@@ -49,7 +49,11 @@ export function hydrate(raw: unknown): AppState {
     version: 1,
     onboarded: !!r.onboarded,
     profile: { ...base.profile, ...(r.profile ?? {}) },
-    settings: { ...base.settings, ...(r.settings ?? {}) },
+    settings: (() => {
+      const st = { ...base.settings, ...(r.settings ?? {}) };
+      st.explainLangs = Array.isArray(st.explainLangs) ? [...new Set(st.explainLangs.filter((l) => l === 'te' || l === 'kn'))] : [];
+      return st;
+    })(),
     skills,
     attempts: Array.isArray(r.attempts) ? r.attempts.filter((a) => a && a.analysis && a.feedback).slice(-MAX_ATTEMPTS) : [],
     lessons: r.lessons && typeof r.lessons === 'object' ? r.lessons : {},

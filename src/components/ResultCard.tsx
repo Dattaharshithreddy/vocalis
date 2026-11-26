@@ -1,4 +1,5 @@
 import type { AttemptRecord, Exercise } from '../core/types';
+import { Explain } from './Explain';
 
 const TAG: Record<string, string> = { measured: 'Measured', tip: 'Tip', caution: 'Heads-up', good: 'Good' };
 const fmt = (x: number | null | undefined, digits = 0) => (x == null || !Number.isFinite(x) ? '—' : x.toFixed(digits));
@@ -24,6 +25,7 @@ export function ResultCard({ rec, exr, audioUrl, levelChange }: { rec: AttemptRe
         <ScoreRing score={a.scores.overall} pass={a.pass} muted={!scored} />
         <div>
           <h3 data-testid="result-headline">{rec.feedback.headline}</h3>
+          <Explain text={rec.feedback.headline} />
           <p className="muted small">
             {scored ? (a.pass ? 'Passed (70 or more)' : 'Not yet passing (needs 70)') : a.kind === 'free' && a.reliable ? 'Not scored — no reference melody to compare with' : a.reliable ? 'Recorded' : 'Not scored'}
             {' · '}Measurement confidence: <strong className={`conf-${a.quality.confidence}`}>{a.quality.confidence}</strong>
@@ -49,9 +51,10 @@ export function ResultCard({ rec, exr, audioUrl, levelChange }: { rec: AttemptRe
 
       <ul className="points">
         {rec.feedback.points.map((p, i) => (
-          <li key={i} className={`point ${p.type}`}><span className="tag">{TAG[p.type]}</span><span>{p.text}</span></li>
+          <li key={i} className={`point ${p.type}`}><span className="tag">{TAG[p.type]}</span><span>{p.text}<Explain text={p.text} /></span></li>
         ))}
       </ul>
+      <Explain k="results.how" />
 
       {a.notes.length > 1 && (
         <div className="table-wrap">
