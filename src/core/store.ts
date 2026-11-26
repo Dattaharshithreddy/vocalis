@@ -17,11 +17,11 @@ export const emptyProfile = (): Profile => ({
 });
 export const defaultSettings = (): Settings => ({
   theme: 'dark', tuning: 'equal', headphones: false, shareHistoryWithCoach: false, restReminderMin: 20, difficultyOverride: {}, explainLangs: [], gamakaTolerant: false,
-  tanpura: { first: 'pa', cycleSec: 3.6, volume: 0.5, fineCents: 0 }, reminderTime: null, checkUpdates: true, coachServer: null, coachAccessCode: null,
+  tanpura: { first: 'pa', cycleSec: 3.6, volume: 0.5, fineCents: 0 }, reminderTime: null, checkUpdates: true, coachServer: null, coachAccessCode: null, latencyMs: null, syncKey: null, autoSync: true, lastSyncAt: null,
 });
 export const initialState = (): AppState => ({
   version: 1, onboarded: false, profile: emptyProfile(), settings: defaultSettings(), skills: initialSkills(),
-  attempts: [], lessons: {}, songs: [], songKeys: {}, chat: [], concepts: {}, ear: {}, ytSongs: [],
+  attempts: [], lessons: {}, songs: [], songKeys: {}, chat: [], concepts: {}, ear: {}, ytSongs: [], gamakaRefs: [], tombstones: [],
 });
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -55,6 +55,7 @@ export function hydrate(raw: unknown): AppState {
       st.tanpura = { ...base.settings.tanpura, ...(st.tanpura && typeof st.tanpura === 'object' ? st.tanpura : {}) };
       if (!['pa', 'ma', 'ni'].includes(st.tanpura.first)) st.tanpura.first = 'pa';
       if (st.coachServer != null && !/^https:\/\/[^\s/]+[^\s]*$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*$/.test(String(st.coachServer))) st.coachServer = null;
+      if (st.latencyMs != null && !(Number.isFinite(st.latencyMs) && st.latencyMs >= 0 && st.latencyMs < 1000)) st.latencyMs = null;
       if (st.reminderTime != null && !/^\d\d:\d\d$/.test(String(st.reminderTime))) st.reminderTime = null;
       st.explainLangs = Array.isArray(st.explainLangs) ? [...new Set(st.explainLangs.filter((l) => l === 'te' || l === 'kn'))] : [];
       return st;
@@ -68,6 +69,8 @@ export function hydrate(raw: unknown): AppState {
     concepts: r.concepts && typeof r.concepts === 'object' ? r.concepts : {},
     ear: r.ear && typeof r.ear === 'object' ? r.ear : {},
     ytSongs: cleanYtSongs(r.ytSongs),
+    tombstones: Array.isArray(r.tombstones) ? r.tombstones.filter((x) => typeof x === 'string').slice(-2000) : [],
+    gamakaRefs: Array.isArray(r.gamakaRefs) ? r.gamakaRefs.filter((g) => g && typeof g.id === 'string' && Array.isArray(g.cents) && g.cents.length <= 2000 && Number.isFinite(g.saMidi)).slice(-40).map((g) => ({ ...g, name: String(g.name ?? '').slice(0, 80), cents: g.cents.map((c) => (typeof c === 'number' ? c : NaN)) })) : [],
   };
 }
 
@@ -137,17 +140,17 @@ export class Store {
   // ---- YouTube songs ----------------------------------------------------------------------
   upsertYtSong(song: YtSong) { this.set((s) => ({ ytSongs: [song, ...s.ytSongs.filter((x) => x.id !== song.id)] })); }
   updateYtSong(id: string, patch: Partial<YtSong>) { this.set((s) => ({ ytSongs: s.ytSongs.map((x) => (x.id === id ? { ...x, ...patch } : x)) })); }
-  removeYtSong(id: string) { this.set((s) => ({ ytSongs: s.ytSongs.filter((x) => x.id !== id) })); }
+  removeYtSong(id: string) { this.set((s) => ({ ytSongs: s.ytSongs.filter((x) => x.id !== id), tombstones: [...s.tombstones, id] })); }
   upsertSection(songId: string, sec: YtSection) {
     this.set((s) => ({ ytSongs: s.ytSongs.map((x) => (x.id !== songId ? x : {
       ...x, sections: x.sections.some((c) => c.id === sec.id) ? x.sections.map((c) => (c.id === sec.id ? sec : c)) : [...x.sections, sec].sort((a, b) => a.start - b.start),
     })) }));
   }
   removeSection(songId: string, sectionId: string) {
-    this.set((s) => ({ ytSongs: s.ytSongs.map((x) => (x.id !== songId ? x : { ...x, sections: x.sections.filter((c) => c.id !== sectionId) })) }));
+    this.set((s) => ({ ytSongs: s.ytSongs.map((x) => (x.id !== songId ? x : { ...x, sections: x.sections.filter((c) => c.id !== sectionId) })), tombstones: [...s.tombstones, sectionId] }));
   }
   addSong(song: Song) { this.set((s) => ({ songs: [...s.songs.filter((x) => x.id !== song.id), song] })); }
-  removeSong(id: string) { this.set((s) => ({ songs: s.songs.filter((x) => x.id !== id) })); }
+  removeSong(id: string) { this.set((s) => ({ songs: s.songs.filter((x) => x.id !== id), tombstones: [...s.tombstones, id] })); }
   setSongKey(id: string, v: { shift: number; tempo: number }) { this.set((s) => ({ songKeys: { ...s.songKeys, [id]: v } })); }
   addChat(m: ChatMessage) { this.set((s) => ({ chat: [...s.chat, m].slice(-60) })); }
   exportJson(): string { return JSON.stringify(this.state, null, 2); }

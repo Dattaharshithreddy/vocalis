@@ -5,6 +5,9 @@ import { tonicNote } from '../core/exercises';
 import { store, useAppState } from '../core/store';
 import { SKILLS, type SkillId } from '../core/types';
 import { Chips } from './Onboarding';
+import { calibrateLatency } from '../audio/calibrate';
+import { applySync } from '../core/autosync';
+import { newSyncKey, normaliseKey, validKey } from '../core/sync';
 import { toggleExplainLang } from '../components/Explain';
 import { EXPLAIN_LANGS } from '../i18n/explain';
 import { api, APP_VERSION, checkForUpdate, normaliseServer, platformName, saveTextFile, setDailyReminder } from '../core/platform';
@@ -145,6 +148,10 @@ export function SettingsPage() {
         {msg && <p className="banner info" role="status">{msg}</p>}
       </section>
 
+      <SyncCard />
+
+      <LatencyCard />
+
       <CoachServerCard />
 
       <section className="card">
@@ -192,6 +199,73 @@ function CoachServerCard() {
       <button className="btn small" onClick={() => void save()} data-testid="coach-server-save">Save and test</button>
       {msg && <p className="small" role="status">{msg}</p>}
       <p className="small muted">What is sent: your question, and practice numbers only if “Let the coach use my practice history” is on. Never audio.</p>
+    </section>
+  );
+}
+function LatencyCard() {
+  const lat = useAppState().settings.latencyMs;
+  const [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState(0);
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true); setMsg(null); setPct(0);
+    try {
+      const r = await calibrateLatency(setPct);
+      if (!r) setMsg('I could not hear enough of the clicks. Turn the speaker volume up, take off headphones, keep the room quiet, and try again.');
+      else if (r.spreadMs > 60) setMsg(`The clicks arrived unevenly (±${r.spreadMs} ms), so I did not save this. Close other apps, keep the room quiet and try again.`);
+      else { store.updateSettings({ latencyMs: r.latencyMs }); setMsg(`Measured ${r.latencyMs} ms (heard ${r.heard} of ${r.of} clicks). Rhythm exercises now score whether you are early or late.`); }
+    } catch (e) { setMsg((e as Error).message || 'The microphone could not be started.'); }
+    setBusy(false);
+  };
+  return (
+    <section className="card" data-testid="latency-card">
+      <h2>Audio delay (timing calibration)</h2>
+      <p className="small muted">Every phone and computer adds a delay between playing a sound and the microphone hearing it. Measure it once so rhythm exercises can tell whether <em>you</em> were early or late. Use the speaker (no headphones), in a quiet room; 10 clicks will play.</p>
+      <p className="small">Current: <strong>{lat == null ? 'not measured' : `{lat} ms`.replace('{lat}', String(lat))}</strong></p>
+      <div className="row wrap">
+        <button className="btn small" disabled={busy} onClick={() => void run()} data-testid="latency-run">{busy ? `Listening… ${Math.round(pct * 100)}%` : lat == null ? 'Measure delay' : 'Measure again'}</button>
+        {lat != null && <button className="btn ghost small" onClick={() => { store.updateSettings({ latencyMs: null }); setMsg('Delay cleared.'); }}>Clear</button>}
+      </div>
+      {msg && <p className="small" role="status" data-testid="latency-msg">{msg}</p>}
+    </section>
+  );
+}
+function SyncCard() {
+  const set = useAppState().settings;
+  const [entry, setEntry] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async () => { setBusy(true); setMsg('Syncing…'); setMsg((await applySync()).message); setBusy(false); };
+  const useKey = (k: string) => {
+    if (!validKey(k)) { setMsg('That does not look like a Vocalis sync key (30 letters and digits, dashes optional).'); return; }
+    const pretty = normaliseKey(k).match(/.{1,5}/g)!.join('-');
+    store.updateSettings({ syncKey: pretty }); setEntry(''); void run();
+  };
+  return (
+    <section className="card" data-testid="sync-card-settings">
+      <h2>Sync between devices</h2>
+      <p className="small muted">Keep the same progress on your phone and computer. No account or password: a private <strong>sync key</strong> encrypts your progress on this device before it is uploaded, so the server stores only data it cannot read. Use the same key on each device. Sync uses your hosted Vocalis server (Settings → Coach server) with <code>VOCALIS_SYNC_DIR</code> set. Settings stay per device. Never share the key — anyone with it can read your progress.</p>
+      {!set.syncKey ? (
+        <div className="row wrap">
+          <button className="btn small primary" onClick={() => useKey(newSyncKey())} data-testid="sync-new">Create a sync key</button>
+          <input value={entry} onChange={(e) => setEntry(e.target.value)} placeholder="or paste the key from your other device" autoComplete="off" data-testid="sync-entry" />
+          <button className="btn small" onClick={() => useKey(entry)} disabled={!entry.trim()} data-testid="sync-use">Use this key</button>
+        </div>
+      ) : (
+        <>
+          <p className="small">Your key: <code data-testid="sync-key">{show ? set.syncKey : set.syncKey.replace(/[A-Z0-9]/g, '•')}</code>{' '}
+            <button className="btn ghost small" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>
+            <button className="btn ghost small" onClick={() => void navigator.clipboard?.writeText(set.syncKey!).then(() => setMsg('Key copied. Paste it on your other device.'), () => setMsg('Copy failed — use Show and write it down.'))}>Copy</button></p>
+          <div className="row wrap">
+            <button className="btn small primary" disabled={busy} onClick={() => void run()} data-testid="sync-now">{busy ? 'Syncing…' : 'Sync now'}</button>
+            <label className="checkline inline"><input type="checkbox" checked={set.autoSync} onChange={(e) => store.updateSettings({ autoSync: e.target.checked })} /><span>Sync automatically</span></label>
+            <button className="btn ghost small" onClick={() => { if (window.confirm('Stop syncing on this device? Your progress stays here; the key is removed from this device only.')) { store.updateSettings({ syncKey: null, lastSyncAt: null }); setMsg('This device no longer syncs.'); } }}>Stop syncing here</button>
+          </div>
+          <p className="small muted">{set.lastSyncAt ? `Last synced ${new Date(set.lastSyncAt).toLocaleString()}`  : 'Not synced yet.'}</p>
+        </>
+      )}
+      {msg && <p className="small" role="status" data-testid="sync-msg">{msg}</p>}
     </section>
   );
 }

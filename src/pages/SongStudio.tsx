@@ -265,7 +265,7 @@ function PracticePanel({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT
   const [singAlong, setSingAlong] = useState(false);
   const [shift, setShift] = useState(0);
   const hasRef = !!sec.reference;
-  const along = singAlong && !hasRef;
+  const along = singAlong;
   const spec = useMemo(() => sectionSpec(song, sec, { singAlong: along, headphones: s.settings.headphones, shift }), [song, sec, along, s.settings.headphones, shift]);
   const attempts = sectionAttempts(s, song.id, sec.id);
   const rec = nextRecommendation(s, song, sec);
@@ -279,10 +279,11 @@ function PracticePanel({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT
           ? <><strong>Reference comparison is on.</strong> Your singing is compared note by note with: {sec.reference!.provenance}.</>
           : <><strong>YouTube-guided practice.</strong> There is no reference melody for this section, so Vocalis measures your voice but does not compare it with the song. Add swaras, note names or a MIDI file in “Reference melody” to enable comparison.</>}
       </div>
-      {!hasRef && (
+      {hasRef && <SyncCard song={song} sec={sec} yt={yt} />}
+      {(
         <div className="row wrap">
           <label className="checkline inline"><input type="radio" name="mode" checked={!singAlong} onChange={() => setSingAlong(false)} data-testid="mode-listen" /><span>Listen, then sing (no bleed)</span></label>
-          <label className="checkline inline"><input type="radio" name="mode" checked={singAlong} onChange={() => setSingAlong(true)} disabled={!ready} data-testid="mode-along" /><span>Sing along with the video</span></label>
+          <label className="checkline inline"><input type="radio" name="mode" checked={singAlong} onChange={() => setSingAlong(true)} disabled={!ready} data-testid="mode-along" /><span>{hasRef ? 'Sing along with the video (reference synced)' : 'Sing along with the video'}</span></label>
         </div>
       )}
       {along && !s.settings.headphones && <p className="banner bad small" data-testid="bleed-warning">Without headphones the microphone will also hear the video, and some measurements may be of the recording rather than you. Turn on “I am using headphones” in Settings, or use “Listen, then sing”.</p>}
@@ -300,7 +301,13 @@ function PracticePanel({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT
         source={`song-yt:${song.id}`}
         onListen={ready ? () => yt.ctl.playSection(sec, false) : undefined}
         listenLabel="Play section"
-        onRecordStart={() => { if (along && ready) yt.ctl.playSection(sec, false); else yt.ctl.pause(); }}
+        onRecordStart={(lead) => {
+          if (along && ready) {
+            // Start the video early by the count-in so the reference's first note lines up with the singer's first note.
+            const off = hasRef ? sec.reference!.videoOffsetSec ?? 0 : 0;
+            yt.ctl.playSection({ ...sec, start: Math.max(0, sec.start + off - lead) }, false);
+          } else yt.ctl.pause();
+        }}
         onRecordEnd={() => { if (along) yt.ctl.stopSection(); }}
         onResult={(r) => { store.updateYtSong(song.id, { lastPracticedAt: Date.now() }); setDraft(r.analysis.kind === 'free' && r.analysis.reliable && !spec.bleedRisk ? sungReference(r.analysis.segments ?? [], 80) : null); }}
       />
@@ -491,5 +498,30 @@ function TeacherPanel({ song, sec }: { song: YtSong; sec: YtSection }) {
         <button className="btn primary" disabled={busy || !input.trim()}>{lang === 'te' ? 'అడగండి' : lang === 'kn' ? 'ಕೇಳಿ' : 'Ask'}</button>
       </form>
     </div>
+  );
+}
+
+/** Line the reference melody up with the video: where its first note starts, and a tempo that fills the section. */
+function SyncCard({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT }) {
+  const ref = sec.reference!;
+  const off = ref.videoOffsetSec ?? 0;
+  const ready = yt.state.status === 'ready';
+  const beats = ref.steps.reduce((a, s) => a + s.beats, 0);
+  const span = sec.end - sec.start - off;
+  const fitBpm = span > 0.5 ? Math.round((beats * 60) / span) : null;
+  const save = (p: Partial<typeof ref>) => store.upsertSection(song.id, { ...sec, reference: { ...ref, ...p } });
+  const playing = yt.state.playerState === PS.PLAYING;
+  return (
+    <details className="sync-card" data-testid="sync-card">
+      <summary>Sync the reference with the video <span className="small muted">(first note at +{off.toFixed(2)} s · {ref.bpm} bpm)</span></summary>
+      <p className="small muted">For “Sing along”, Vocalis starts the video so the reference’s first note lines up with the singer’s. Set where the first note starts in this section, then fit the tempo so the reference lasts as long as the line.</p>
+      <div className="row wrap">
+        <button className="btn small" disabled={!ready} onClick={() => yt.ctl.playSection(sec, false)} data-testid="sync-play">▶ Play section</button>
+        <button className="btn small primary" disabled={!ready || !playing} onClick={() => save({ videoOffsetSec: Math.max(0, Math.round((yt.ctl.currentTime() - sec.start) * 100) / 100) })} data-testid="sync-tap">Tap when the first note starts</button>
+        <label className="row small">Offset <input type="number" step={0.05} min={0} max={Math.max(0, sec.end - sec.start)} value={off} onChange={(e) => save({ videoOffsetSec: Math.max(0, Number(e.target.value) || 0) })} style={{ width: '5.5em' }} aria-label="Offset in seconds" data-testid="sync-offset" /> s</label>
+        <button className="btn small" disabled={!fitBpm || fitBpm < 30 || fitBpm > 240} onClick={() => fitBpm && save({ bpm: fitBpm })} data-testid="sync-fit">Fit tempo to section{fitBpm ? ` (${fitBpm} bpm)` : ''}</button>
+      </div>
+      <p className="small muted">The reference is {beats} beats; at {ref.bpm} bpm it lasts {(beats * 60 / ref.bpm).toFixed(1)} s, and the section after the offset is {span.toFixed(1)} s. Use headphones for sing-along takes so the microphone hears only you.</p>
+    </details>
   );
 }

@@ -1,4 +1,4 @@
-﻿# One-click deploy of the Vocalis coach server on Render (https://render.com). Free plan works for personal use.
+# One-click deploy of the Vocalis coach server on Render (https://render.com). Free plan works for personal use.
 services:
   - type: web
     name: vocalis-coach
@@ -12,5 +12,7 @@ services:
         generateValue: true  # a random code; copy it into the app: Settings → Coach server
       - key: VOCALIS_ALLOW_ORIGINS
         value: https://localhost   # the Android app's origin
+      - key: VOCALIS_SYNC_DIR
+        value: /tmp/vocalis-sync  # free plan: wiped on restart (devices keep everything and re-upload on next sync); add a Render disk for durable storage
       - key: YOUTUBE_API_KEY
         sync: false          # optional: enables song search

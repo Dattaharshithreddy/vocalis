@@ -7,7 +7,7 @@ import { ex, generateExercise } from './exercises';
 import { parseSwaraLine } from './songs';
 import type { AppState, ExerciseSpec } from './types';
 
-export type Pathway = 'beginner' | 'intermediate' | 'advanced' | 'mastery' | 'carnatic';
+export type Pathway = 'beginner' | 'intermediate' | 'advanced' | 'mastery' | 'carnatic' | 'hindustani';
 export interface LessonItem { key: string; spec: ExerciseSpec; reps: number; note?: string }
 export interface Lesson {
   id: string; pathway: Pathway; number: number; title: string; minutes: number;
@@ -403,7 +403,24 @@ const RAGAS: { id: string; name: string; aro: number[]; ava: number[]; note: str
   { id: 'kharaharapriya', name: 'Kharaharapriya', aro: [0, 2, 3, 5, 7, 9, 10, 12], ava: [12, 10, 9, 7, 5, 3, 2, 0], note: 'S R₂ G₂ M₁ P D₂ N₂; close to Kafi in Hindustani' },
   { id: 'abhogi', name: 'Abhogi', aro: [0, 2, 3, 5, 9, 12], ava: [12, 9, 5, 3, 2, 0], note: 'five swaras (S R₂ G₂ M₁ D₂)' },
 ];
-export const RAGA_LIST = RAGAS;
+const RAGAS2: typeof RAGAS = [
+  { id: 'todi', name: 'Hanumatodi', aro: [0, 1, 3, 5, 7, 8, 10, 12], ava: [12, 10, 8, 7, 5, 3, 1, 0], note: 'S R₁ G₂ M₁ P D₁ N₂ — gamaka-heavy; plain positions only here' },
+  { id: 'kambhoji', name: 'Kambhoji', aro: [0, 2, 4, 5, 7, 9, 12], ava: [12, 10, 9, 7, 5, 4, 2, 0], note: 'ascends S R₂ G₃ M₁ P D₂ S, descends with N₂' },
+  { id: 'bilahari', name: 'Bilahari', aro: [0, 2, 4, 7, 9, 12], ava: [12, 11, 9, 7, 5, 4, 2, 0], note: 'ascends like Mohanam, descends like Shankarabharanam' },
+  { id: 'madhyamavati', name: 'Madhyamavati', aro: [0, 2, 5, 7, 10, 12], ava: [12, 10, 7, 5, 2, 0], note: 'S R₂ M₁ P N₂' },
+  { id: 'shivaranjani', name: 'Shivaranjani', aro: [0, 2, 3, 7, 9, 12], ava: [12, 9, 7, 3, 2, 0], note: 'S R₂ G₂ P D₂' },
+  { id: 'shuddhadhanyasi', name: 'Shuddha Dhanyasi', aro: [0, 3, 5, 7, 10, 12], ava: [12, 10, 7, 5, 3, 0], note: 'S G₂ M₁ P N₂' },
+];
+const HRAGAS: typeof RAGAS = [
+  { id: 'yaman', name: 'Yaman', aro: [-1, 2, 4, 6, 9, 11, 12], ava: [12, 11, 9, 7, 6, 4, 2, 0], note: 'Kalyan thaat, tivra Ma: N R G M̂ D N S / S N D P M̂ G R S' },
+  { id: 'bhupali', name: 'Bhupali', aro: [0, 2, 4, 7, 9, 12], ava: [12, 9, 7, 4, 2, 0], note: 'S R G P D (Mohanam in Carnatic)' },
+  { id: 'bhairav', name: 'Bhairav', aro: [0, 1, 4, 5, 7, 8, 11, 12], ava: [12, 11, 8, 7, 5, 4, 1, 0], note: 'Bhairav thaat: komal Re and Dha (S r G m P d N)' },
+  { id: 'kafi', name: 'Kafi', aro: [0, 2, 3, 5, 7, 9, 10, 12], ava: [12, 10, 9, 7, 5, 3, 2, 0], note: 'Kafi thaat: komal Ga and Ni (S R g m P D n)' },
+  { id: 'durga', name: 'Durga', aro: [0, 2, 5, 7, 9, 12], ava: [12, 9, 7, 5, 2, 0], note: 'Bilawal thaat, pentatonic S R m P D' },
+  { id: 'malkauns', name: 'Malkauns', aro: [0, 3, 5, 8, 10, 12], ava: [12, 10, 8, 5, 3, 0], note: 'Bhairavi thaat, pentatonic S g m d n (Hindolam in Carnatic)' },
+];
+export const RAGA_LIST = [...RAGAS, ...RAGAS2];
+export const HINDUSTANI_RAGAS = HRAGAS;
 const raga = (r: (typeof RAGAS)[number], level: number, bpm = 72) => ex.swara(`raga-${r.id}`, `${r.name} — arohana & avarohana`, [...r.aro, ...r.ava.slice(1)], [...r.aro.map(() => 1), ...r.ava.slice(1).map((_, i, a) => (i === a.length - 1 ? 2 : 1))], bpm, level, { referenceLabel: `${r.name}: ${r.note}` });
 
 LESSONS.push(
@@ -514,12 +531,142 @@ LESSONS.push(
   },
 );
 
+// Sri Gananatha (Purandara Dasa), raga Malahari (S R1 M1 P D1 S / S D1 P M1 G3 R1 S), Rupaka tala.
+// Swaras as printed in NIOS Carnatic Music (243), Module II "Pillari Gita and Sanchari Gita", 4.1 (dots above = upper octave).
+export const SRI_GANANATHA = {
+  a: "m P d S' S' r' r' S' d P m P",  // Sree Gananatha sindhuravarna / siddha charana… / sakala vidyadi…
+  b: 'r m P d m P d P m G r S',       // Karunasagara karivadana / siddhi vinayaka… / sarvottama…
+  c: 'S r m - G r S r G r S -',       // Lambodara lakumikara (refrain)
+};
+const MALAHARI = 'Malahari: S R₁ M₁ P D₁ S / S D₁ P M₁ G₃ R₁ S';
+
+LESSONS.push(
+  {
+    id: 'c08', pathway: 'carnatic', number: 8, title: 'First geetham: Sri Gananatha (Malahari)', minutes: 18,
+    objective: 'Sing the pillari geetham Sri Gananatha line by line in first speed, then in second speed.',
+    explain: [
+      'Geethams are the first real compositions a Carnatic student learns, after the varisais. Pillari geethams (in praise of Ganesha), composed by Purandara Dasa, are set in the raga Malahari, which uses only Ri₁, Ma₁, Pa, Dha₁ going up and adds Ga₃ coming down.',
+      'Sing the swaras first. When they pass, sing the words (sahitya) on the same notes: “Sree Gananatha sindhuravarna / Karunasagara karivadana / Lambodara lakumikara / Ambasuta amaravinuta / Lambodara lakumikara”. The second and third sections (“Siddha charana ganasevita…”, “Sakala vidyadi poojita…”) reuse the same two lines, each followed by “Lambodara”.',
+      'Rupaka tala here has 6 counts per cycle; each line below is two cycles. A “-” means hold the swara one more count. Then sing the whole geetham at double speed (second kalam) — the swaras must stay just as clean.',
+      'Notation source: NIOS Carnatic Music course, Module II (Pillari Gita). Teachers sometimes vary small details; follow your teacher where they differ.',
+    ],
+    demo: 'Listen to each line from your Sa with the tanpura (Riyaz room) running.',
+    items: [
+      it(swl('c08-a', 'Line 1 — “Sree Gananatha sindhuravarna”', SRI_GANANATHA.a, 66, 3, { referenceLabel: `${MALAHARI} · ${SRI_GANANATHA.a}` }), 2),
+      it(swl('c08-b', 'Line 2 — “Karunasagara karivadana”', SRI_GANANATHA.b, 66, 3, { referenceLabel: `${MALAHARI} · ${SRI_GANANATHA.b}` }), 2),
+      it(swl('c08-c', 'Refrain — “Lambodara lakumikara”', SRI_GANANATHA.c, 66, 3, { referenceLabel: `${MALAHARI} · ${SRI_GANANATHA.c}` }), 2),
+      it(swl('c08-full2', 'Whole first section in second speed', `${SRI_GANANATHA.a} ${SRI_GANANATHA.b} ${SRI_GANANATHA.c} ${SRI_GANANATHA.b} ${SRI_GANANATHA.c}`, 120, 4, { referenceLabel: `${MALAHARI} · second speed` }), 1),
+    ],
+    checks: [{ key: 'sahitya', text: 'I sang the words (sahitya) on the same swaras, keeping Rupaka tala with my hand.' }],
+    criteria: 'Each line passed twice and the whole section once in second speed.',
+    next: 'Next: how varnams are built and how to practise yours.',
+  },
+  {
+    id: 'c09', pathway: 'carnatic', number: 9, title: 'Varnams: structure and practice method', minutes: 15,
+    objective: 'Understand the parts of a varnam and set up your teacher’s varnam for measured practice, section by section.',
+    explain: [
+      'A varnam is the bridge between exercises and concert pieces. A tana varnam has two halves: the purvanga (pallavi, anupallavi, muktayi swaram) and the uttaranga (charanam, then several chittaswarams that return to the charanam line). It is sung in two speeds and teaches the raga’s characteristic phrases and gamakas.',
+      'Popular first varnams include Ninnukori (Mohanam), Evvari bodhana (Abhogi) and Sami ninne (Shankarabharanam). Vocalis does not bundle varnam notation, because published versions differ between schools and gamakas matter: use your teacher’s notation.',
+      'Method: Songs → Your swara notation → paste one section per line (e.g. the pallavi’s swaras), set the tempo, and practise each line until it passes. Then record your teacher singing the line in the Gamaka check (Riyaz room) and compare your shape with theirs.',
+      'Warm up first, keep the tanpura on, and keep the tala with your hand: varnams are long, and the second speed exposes any unsteady swara.',
+    ],
+    demo: 'Use the Mohanam and Abhogi scales below to prepare for Ninnukori and Evvari bodhana.',
+    items: [
+      it(ex.swara('c09-mohanam-2', 'Mohanam in second speed (Ninnukori preparation)', [0, 2, 4, 7, 9, 12, 14, 12, 9, 7, 4, 2, 0], 0.5, 84, 4), 2),
+      it(ex.swara('c09-abhogi-2', 'Abhogi in second speed (Evvari bodhana preparation)', [0, 2, 3, 5, 9, 12, 9, 5, 3, 2, 0], 0.5, 84, 4), 2),
+    ],
+    checks: [{ key: 'entered', text: 'I entered my teacher’s varnam notation (at least the pallavi) in Songs and practised it line by line.' }],
+    criteria: 'Both preparation scales passed twice, and your own varnam entered.',
+    next: 'Continue with your teacher through the varnam; use the Gamaka check to compare your phrases with theirs.',
+  },
+  {
+    id: 'c10', pathway: 'carnatic', number: 10, title: 'More ragas: Todi, Kambhoji, Bilahari, Madhyamavati, Shivaranjani, Shuddha Dhanyasi', minutes: 18,
+    objective: 'Sing six more ragas, including ones whose ascent and descent differ.',
+    explain: [
+      'Hanumatodi uses the lowest variants (Ri₁ Ga₂ Dha₁ Ni₂) and lives on gamakas — sing the plain positions here and learn its phrases from a teacher.',
+      'Kambhoji and Bilahari are vakra/asymmetric: they ascend with five swaras and descend with seven. Madhyamavati (S R₂ M₁ P N₂) and Shivaranjani (S R₂ G₂ P D₂) are five-swara ragas heard in many film songs. Shuddha Dhanyasi (S G₂ M₁ P N₂) is the Carnatic cousin of Hindustani Dhani.',
+    ],
+    demo: 'Listen to each raga with the tanpura.',
+    items: RAGAS2.map((r) => it(raga(r, 4, 76), 1)),
+    checks: [], criteria: 'Each raga passed once.',
+    next: 'Keep learning ragas with your teacher; the ear game “Which raga?” helps you recognise them.',
+  },
+);
+
+// ------------------------------------------------------------------ Hindustani path
+const sargam = (id: string, title: string, semis: (number | null)[], beats: number | number[], bpm: number, level: number, note: string) =>
+  ex.swara(id, title, semis, beats, bpm, level, { referenceLabel: note, instructions: 'Listen first. After the count-in, sing the sargam (Sa Re Ga Ma Pa Dha Ni) as each bar arrives. Sa is your chosen tonic.' });
+const BILAWAL = [0, 2, 4, 5, 7, 9, 11];
+const bil = (i: number) => BILAWAL[((i % 7) + 7) % 7] + 12 * Math.floor(i / 7);
+const palta = (shape: number[], upTo = 5) => Array.from({ length: upTo }, (_, s) => shape.map((d) => bil(s + d))).flat();
+
+LESSONS.push(
+  {
+    id: 'h01', pathway: 'hindustani', number: 1, title: 'Sa, sargam and the tanpura', minutes: 10,
+    objective: 'Hold Sa and Pa with the tanpura and sing the Bilawal sargam up and down.',
+    explain: [
+      'Hindustani music names notes as sargam: Sa Re Ga Ma Pa Dha Ni. Komal (flat) Re, Ga, Dha, Ni and tivra (sharp) Ma give the other five positions. Like Carnatic music, everything is relative to your Sa.',
+      'Riyaz traditionally begins with long, steady Sa against the tanpura (kharaj ka riyaz on the lower Sa for deeper voices). Then the Bilawal scale — all shuddha (natural) notes, the same as the major scale.',
+    ],
+    demo: 'Start the tanpura in the Riyaz room first.',
+    items: [
+      it({ ...ex.sustain(6, 2, 'stability', 'h01-sa'), anchor: 'tonic', swara: true, title: 'Long Sa (6 s)' }, 2),
+      it(sargam('h01-bilawal', 'Bilawal sargam — aroh and avroh', [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0], 1, 70, 2, 'Bilawal thaat: S R G M P D N'), 2),
+    ],
+    checks: [{ key: 'kharaj', text: 'I sang a few minutes of slow, quiet Sa with the tanpura.' }],
+    criteria: 'Sa held twice and the sargam passed twice.',
+    next: 'Next: alankars (paltas).',
+  },
+  {
+    id: 'h02', pathway: 'hindustani', number: 2, title: 'Alankars (paltas) in Bilawal', minutes: 14,
+    objective: 'Sing three classic paltas cleanly: S R G, S R G M, and S G R S.',
+    explain: [
+      'Alankars or paltas are patterns repeated from each note of the scale. They build accuracy, agility and memory for intervals. Sing each first slowly (vilambit), then at medium speed (madhya).',
+      'Pattern 1: S R G, R G M, G M P… Pattern 2: S R G M, R G M P… Pattern 3 (a turn): S G R S, R M G R, G P M G…',
+    ],
+    demo: 'Listen to each pattern once before singing.',
+    items: [
+      it(sargam('h02-p1', 'Palta: S R G, R G M, …', palta([0, 1, 2]), 1, 84, 3, 'Bilawal palta 1-2-3'), 2),
+      it(sargam('h02-p2', 'Palta: S R G M, R G M P, …', palta([0, 1, 2, 3]), 1, 88, 3, 'Bilawal palta 1-2-3-4'), 2),
+      it(sargam('h02-p3', 'Palta: S G R S, R M G R, …', palta([0, 2, 1, 0]), 1, 84, 3, 'Bilawal palta 1-3-2-1'), 2),
+    ],
+    checks: [], criteria: 'Each palta passed twice.',
+    next: 'Next: thaats and your first ragas.',
+  },
+  {
+    id: 'h03', pathway: 'hindustani', number: 3, title: 'Thaats and first ragas: Yaman, Bhupali, Bhairav', minutes: 16,
+    objective: 'Sing the aroh and avroh of Yaman, Bhupali and Bhairav accurately.',
+    explain: [
+      'Bhatkhande grouped ragas into ten thaats (parent scales): Bilawal, Kalyan, Khamaj, Kafi, Asavari, Bhairavi, Bhairav, Marwa, Poorvi and Todi. A raga is more than its thaat: it has a characteristic movement (chalan), important notes (vadi, samvadi) and a time of day.',
+      'Yaman (Kalyan thaat) uses tivra Ma and is often begun from lower Ni: N R G M̂ D N S. Bhupali is the five-note raga S R G P D (Mohanam in Carnatic). Bhairav (morning) uses komal Re and komal Dha: S r G m P d N.',
+    ],
+    demo: 'Listen to each raga with the tanpura.',
+    items: HRAGAS.slice(0, 3).map((r) => it(sargam(`h03-${r.id}`, `${r.name} — aroh & avroh`, [...r.aro, ...r.ava.slice(1)], 1, 72, 3, `${r.name}: ${r.note}`), 2)),
+    checks: [{ key: 'time', text: 'I know the traditional time of day for each of these ragas (Yaman: evening, Bhupali: evening, Bhairav: early morning).' }],
+    criteria: 'Each raga passed twice.',
+    next: 'Next: Kafi, Durga and Malkauns.',
+  },
+  {
+    id: 'h04', pathway: 'hindustani', number: 4, title: 'More ragas: Kafi, Durga, Malkauns', minutes: 14,
+    objective: 'Sing Kafi, Durga and Malkauns, including the komal notes that define them.',
+    explain: [
+      'Kafi uses komal Ga and komal Ni (S R g m P D n) and is the home of many folk and semi-classical songs. Durga is pentatonic without Ga and Ni (S R m P D). Malkauns is pentatonic with komal Ga, Dha and Ni (S g m d n) — the Hindustani counterpart of Hindolam.',
+      'Listen for the notes that set each raga apart: Kafi’s soft Ga and Ni, Durga’s missing Ga, and Malkauns’ dark, Pa-less sound. Sing slowly, let each note settle against the tanpura, and only then speed up.',
+    ],
+    demo: 'Listen to each raga with the tanpura (Ma as the first string for Malkauns).',
+    items: HRAGAS.slice(3).map((r) => it(sargam(`h04-${r.id}`, `${r.name} — aroh & avroh`, [...r.aro, ...r.ava.slice(1)], 1, 72, 4, `${r.name}: ${r.note}`), 2)),
+    checks: [], criteria: 'Each raga passed twice.',
+    next: 'Continue with a guru on bandishes, alaap and taan; use the Song Studio for film and semi-classical songs.',
+  },
+);
+
 export const PATHWAYS: { id: Pathway; name: string; blurb: string }[] = [
   { id: 'beginner', name: 'Beginner', blurb: 'From finding your first note to singing a complete song.' },
   { id: 'intermediate', name: 'Intermediate', blurb: 'Intervals, longer phrases, subdivided rhythm and swaras.' },
   { id: 'advanced', name: 'Advanced', blurb: 'Agility, precision tuning and wide, syncopated melodies.' },
   { id: 'mastery', name: 'Mastery', blurb: 'Dynamic control, agility at speed, precise swaras and consistent performance.' },
-  { id: 'carnatic', name: 'Carnatic path', blurb: 'Shruti with the tanpura, sarali and janta varisai, alankaram, and seven ragas — the traditional abhyasa order.' },
+  { id: 'carnatic', name: 'Carnatic path', blurb: 'Shruti with the tanpura, sarali and janta varisai, alankaram, the geetham Sri Gananatha, varnam method, and thirteen ragas — the traditional abhyasa order.' },
+  { id: 'hindustani', name: 'Hindustani path', blurb: 'Sa and sargam with the tanpura, alankars (paltas), thaats, and six ragas: Yaman, Bhupali, Bhairav, Kafi, Durga, Malkauns.' },
 ];
 
 export interface LessonProgress { done: number; total: number; complete: boolean; started: boolean }

@@ -10,7 +10,9 @@ import { ADI_TALA, FIRST_STRING, RUPAKA_TALA, Tanpura, TEENTAAL, type FirstStrin
 import { hzToMidi } from '../audio/notes';
 import { Explain } from '../components/Explain';
 import { tonicNote } from '../core/exercises';
-import { store, useAppState } from '../core/store';
+import { newId, store, useAppState } from '../core/store';
+import { compareContours, toContour, type GamakaComparison } from '../core/contour';
+import type { Frame } from '../audio/track';
 
 export function Riyaz() {
   return (
@@ -26,6 +28,7 @@ export function Riyaz() {
         <TalaCard />
         <WarmupCard />
       </div>
+      <GamakaCard />
     </div>
   );
 }
@@ -213,5 +216,103 @@ function WarmupCard() {
       {i >= WARMUP.length && <><p className="ok-text">Warm-up done. Your voice is ready — go to Practice or Songs.</p><button className="btn" onClick={() => setI(-1)}>Again</button></>}
       <p className="small muted">Stop if anything hurts or feels strained.</p>
     </section>
+  );
+}
+
+// ───────────────────────────────────────────────────────── Gamaka check (compare with your teacher)
+/** Record up to maxSec seconds from the microphone (pitch frames only; no audio is kept). */
+function useFrameRecorder(maxSec = 15) {
+  const [rec, setRec] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const stopRef = useRef<() => void>(() => undefined);
+  const start = async (done: (frames: Frame[]) => void) => {
+    setErr(null);
+    let mic: MicSession;
+    try { mic = await MicSession.open(); } catch (e) { setErr(e instanceof MicError ? e.message : 'Could not start the microphone.'); return; }
+    const frames: Frame[] = [];
+    const t0 = performance.now();
+    let raf = 0, stopped = false;
+    const stop = () => { if (stopped) return; stopped = true; cancelAnimationFrame(raf); mic.close(); setRec(false); done(frames); };
+    stopRef.current = stop;
+    setRec(true);
+    const loop = () => { const t = (performance.now() - t0) / 1000; frames.push(mic.readFrame(t)); if (t >= maxSec) stop(); else raf = requestAnimationFrame(loop); };
+    loop();
+  };
+  return { rec, err, start, stop: () => stopRef.current() };
+}
+
+function GamakaCard() {
+  const s = useAppState();
+  const sa = tonicNote(s.profile) ?? 57;
+  const refs = s.gamakaRefs;
+  const [selId, setSelId] = useState<string | null>(refs[refs.length - 1]?.id ?? null);
+  const sel = refs.find((r) => r.id === selId) ?? null;
+  const [name, setName] = useState('');
+  const [result, setResult] = useState<GamakaComparison | null | 'none'>(null);
+  const teacherRec = useFrameRecorder(15);
+  const learnerRec = useFrameRecorder(20);
+  const saveTeacher = (frames: Frame[]) => {
+    const c = toContour(frames, sa);
+    if (c.cents.filter(Number.isFinite).length < 10) { setResult('none'); return; }
+    const g = { id: newId(), name: name.trim() || `Phrase ${refs.length + 1}`, saMidi: sa, rate: c.rate, cents: c.cents, createdAt: Date.now() };
+    store.set({ gamakaRefs: [...store.get().gamakaRefs, g].slice(-40) });
+    setSelId(g.id); setName(''); setResult(null);
+  };
+  const compare = (frames: Frame[]) => {
+    if (!sel) return;
+    const c = toContour(frames, sel.saMidi);
+    setResult(compareContours({ rate: sel.rate, cents: sel.cents }, c) ?? 'none');
+  };
+  return (
+    <section className="card" data-testid="gamaka-card">
+      <p className="eyebrow">Gamaka check · compare with your teacher</p>
+      <p className="small muted">Ask your teacher (or play their recording) to sing one short phrase into the microphone — for example a Kalyani or Todi phrase with its gamakas. Then sing it yourself. Vocalis compares the <em>shape</em> of the two pitch lines (oscillations, slides, resting notes), even if you sing a little faster or slower. Only pitch numbers are saved, never audio. This judges how close you are to your teacher’s rendition; it does not contain rules for every raga.</p>
+      <div className="grid two">
+        <div>
+          <p className="small"><strong>1. Teacher’s phrase</strong> (Sa = {noteName(sa)})</p>
+          <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kalyani: N D P M G" maxLength={80} data-testid="gamaka-name" /></label>
+          {!teacherRec.rec
+            ? <button className="btn small" onClick={() => void teacherRec.start(saveTeacher)} disabled={learnerRec.rec} data-testid="gamaka-rec-teacher">🎤 Record teacher’s phrase</button>
+            : <button className="btn small primary" onClick={teacherRec.stop}>■ Stop</button>}
+          {refs.length > 0 && (
+            <label className="field"><span>Phrase to practise</span>
+              <select value={selId ?? ''} onChange={(e) => { setSelId(e.target.value); setResult(null); }} data-testid="gamaka-select">
+                {refs.map((r) => <option key={r.id} value={r.id}>{r.name} ({(r.cents.length / r.rate).toFixed(1)} s)</option>)}
+              </select></label>
+          )}
+          {sel && <button className="btn ghost small" onClick={() => { store.set({ gamakaRefs: refs.filter((r) => r.id !== sel.id), tombstones: [...s.tombstones, sel.id] }); setSelId(null); setResult(null); }}>Delete phrase</button>}
+        </div>
+        <div>
+          <p className="small"><strong>2. Your try</strong></p>
+          {!learnerRec.rec
+            ? <button className="btn small primary" onClick={() => void learnerRec.start(compare)} disabled={!sel || teacherRec.rec} data-testid="gamaka-rec-me">🎤 Sing it</button>
+            : <button className="btn small primary" onClick={learnerRec.stop}>■ Stop and compare</button>}
+          {result === 'none' && <p className="small warn-text">Not enough clear singing was heard. Sing a little louder and closer to the microphone.</p>}
+          {result && result !== 'none' && (
+            <div data-testid="gamaka-result">
+              <p><strong>Shape match: {result.score}/100</strong> <span className="small muted">(average distance {Math.round(result.meanCents)} cents{result.octaveShift ? `, compared ${Math.abs(result.octaveShift)} octave ${result.octaveShift < 0 ? 'lower' : 'higher'}` : ''})</span></p>
+              <ContourChart pairs={result.path} />
+              {result.issues.length ? <ul className="plain small">{result.issues.map((i, k) => <li key={k}>At {i.atSec.toFixed(1)} s: {i.text}</li>)}</ul> : <p className="small ok-text">No clear differences in movement — the shape follows your teacher’s.</p>}
+            </div>
+          )}
+        </div>
+      </div>
+      {(teacherRec.err || learnerRec.err) && <p className="banner bad small" role="alert">{teacherRec.err ?? learnerRec.err}</p>}
+      <Explain k="riyaz.gamaka" />
+    </section>
+  );
+}
+
+function ContourChart({ pairs }: { pairs: [number, number][] }) {
+  if (!pairs.length) return null;
+  const all = pairs.flat().filter(Number.isFinite);
+  const lo = Math.min(...all) - 50, hi = Math.max(...all) + 50, W = 320, H = 120;
+  const y = (c: number) => H - ((c - lo) / (hi - lo)) * H;
+  const line = (k: 0 | 1) => pairs.map((p, i) => `${(i / Math.max(1, pairs.length - 1)) * W},${y(p[k])}`).join(' ');
+  return (
+    <svg className="contour-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Your pitch line compared with your teacher's, aligned in time">
+      <polyline points={line(0)} className="ct-teacher" />
+      <polyline points={line(1)} className="ct-you" />
+    </svg>
   );
 }

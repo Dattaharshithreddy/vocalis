@@ -123,7 +123,7 @@ export function resolveExercise(spec: ExerciseSpec, profile: Profile, settings: 
   const tuning = spec.swara ? settings.tuning : 'equal';
   const bpm = (spec.bpm ?? 60) * tempo;
   const beatSec = 60 / bpm;
-  const base: Exercise = { spec, targets: [], timed: false, totalSec: 8, beatSec, beatTimes: [], tolerance, baseMidi: null, tuning, ornamentTolerant: !!spec.swara && !!settings.gamakaTolerant };
+  const base: Exercise = { spec, targets: [], timed: false, totalSec: 8, beatSec, beatTimes: [], tolerance, baseMidi: null, tuning, ornamentTolerant: !!spec.swara && !!settings.gamakaTolerant, deviceLatencyMs: settings.latencyMs ?? null };
   if (spec.kind === 'range' || spec.kind === 'glide') return { ...base, totalSec: spec.kind === 'range' ? 9 : 10 };
   if (spec.kind === 'free') return { ...base, totalSec: Math.min(70, Math.max(3, spec.durationSec ?? 10)) };
 

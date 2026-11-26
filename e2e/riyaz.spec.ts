@@ -43,3 +43,16 @@ test('Carnatic path, weekly plan, reminder and coach-server settings are reachab
   expect(st.reminderTime).toBe('19:00');
   expect(st.coachServer ?? null).toBeNull();
 });
+
+test('gamaka check, delay calibration and sync key setup are present and safe', async ({ page }) => {
+  await page.goto('/#/riyaz');
+  await expect(page.getByTestId('gamaka-card')).toBeVisible();
+  await expect(page.getByTestId('gamaka-rec-me')).toBeDisabled(); // nothing to compare with until the teacher's phrase is recorded
+  await page.goto('/#/settings');
+  await expect(page.getByTestId('latency-card')).toContainText('not measured');
+  await page.getByTestId('sync-new').click();
+  await expect(page.getByTestId('sync-key')).toContainText('•');
+  await expect(page.getByTestId('sync-msg')).toBeVisible(); // no server configured here: an honest error, not a fake success
+  const st = await page.evaluate(() => JSON.parse(localStorage.getItem('vocalis.v1')!).settings);
+  expect(st.syncKey).toMatch(/^[A-Z2-9]{5}(-[A-Z2-9]{5}){5}$/);
+});

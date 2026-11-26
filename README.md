@@ -35,20 +35,20 @@ the chosen model, never the key).
 
 ### Install on your phone
 
-1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.4.0.apk`. (If you have v1.1.0 or later, it updates in place — same key, data kept.)
+1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.5.0.apk`. (If you have v1.1.0 or later, it updates in place — same key, data kept.)
 2. **If you installed v1.0.0 before, uninstall it first.** v1.0.0 was signed with a development key and
    v1.1.0 and later with the release key; Android refuses to update across different keys ("App not installed").
    Uninstalling deletes the app's saved progress — use *Settings → Export* in v1.0.0 first if you want it.
 3. Open the downloaded file and allow "Install unknown apps" for your browser or file manager when asked.
 4. Open Vocalis and allow the microphone when you first press Record.
 
-Package `com.vocalis.singing`, version 1.4.0 (code 6), Android 5.1+ (API 22), permissions: microphone,
+Package `com.vocalis.singing`, version 1.5.0 (code 7), Android 5.1+ (API 22), permissions: microphone,
 internet (YouTube, update check, your own coach server), audio settings, notifications (only if you turn on the
 daily reminder). The phone app works offline for everything except YouTube; its AI coach needs your own hosted
 server (see *Hosting the coach*), otherwise the built-in coach answers. No API key is ever on the phone.
 
-Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.4.0.apk`; macOS/Linux: `shasum -a 256`):
-`ae5f4903f326fec55dde51e140a6dd2251fec32e9e4c9666331652073d2c7fa1`.
+Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.5.0.apk`; macOS/Linux: `shasum -a 256`):
+`9b62140c580f020efc92a0ca87e22c837b13e39219fa14ca35283feeba3c5fe7`.
 Signing certificate SHA-256: `e11a5bc81b757e97dbd538d7ee5e7f9967097af1d6d54e451aa44db447e1d08e`.
 
 ### Build it yourself
@@ -62,6 +62,26 @@ cd android && ./gradlew assembleRelease    # release build (signed only if a key
 Release signing reads `~/.vocalis-signing/keystore.properties` (or the file named by
 `VOCALIS_KEYSTORE_PROPS`) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. The key is never
 in the repository. Without that file the release APK is built unsigned.
+
+### New in 1.5.0
+
+- **First geetham: Sri Gananatha (Malahari)** — lesson and built-in song, swaras as printed in the NIOS Carnatic Music
+  course (Module II), line by line and in second speed; words shown with each line.
+- **Varnams**: a lesson on varnam structure and a step-by-step method to practise *your teacher's* varnam notation
+  (Vocalis does not bundle varnam notation, because versions differ between schools).
+- **Gamaka check** (Riyaz room): record your teacher singing a phrase, then sing it yourself. Vocalis aligns the two
+  pitch lines in time and compares their *shape* — missing or extra oscillations, slides, wrong resting notes — with a
+  chart. Only pitch numbers are stored, never audio. It judges closeness to your teacher's rendition, not universal raga rules.
+- **Reference ↔ video sync** (Song Studio): tap when the first note starts, fit the tempo to the line, and sing along
+  with the video while being scored note by note against the reference.
+- **Audio-delay calibration** (Settings): measures your device's speaker→microphone delay, so rhythm exercises can
+  score whether *you* were early or late.
+- **More ragas**: Hanumatodi, Kambhoji, Bilahari, Madhyamavati, Shivaranjani, Shuddha Dhanyasi (Carnatic path, 13 ragas
+  in total), and a new **Hindustani path**: Sa and sargam, alankars (paltas), thaats, and Yaman, Bhupali, Bhairav, Kafi,
+  Durga, Malkauns.
+- **Sync between devices** without an account: a private sync key, end-to-end encrypted on the device; the server stores
+  only an unreadable blob. Progress from both devices is merged (nothing lost); settings stay per device. Needs your hosted
+  server with `VOCALIS_SYNC_DIR`.
 
 ### New in 1.4.0 — a complete daily-practice teacher
 
@@ -95,8 +115,8 @@ in the repository. Without that file the release APK is built unsigned.
 
 Download from the [latest release](../../releases/latest):
 
-- `Vocalis-1.4.0-setup.exe` — installer (Start-menu entry, uninstaller). SHA-256 `a747a8a5901a29694604df89773c2426fdf6e62b7e0608f78d8608724207bdf1`
-- `Vocalis-1.4.0-portable.exe` — runs without installing. SHA-256 `f710101d48f2fbe6aa8d84bfa06dd25593f2d6f4a17c6ffd5a3b4c43d78a1af0`
+- `Vocalis-1.5.0-setup.exe` — installer (Start-menu entry, uninstaller). SHA-256 `b6024e6869b45cefe7592716a8d43125efe00b253171b1d5453ee9496919a499`
+- `Vocalis-1.5.0-portable.exe` — runs without installing. SHA-256 `ad4b9800507934b80cdec018d31cdcb017f95c52ed446f21c0b2b31dfbf21063`
 
 The files are not code-signed, so Windows SmartScreen shows "Windows protected your PC" — choose **More info → Run anyway**.
 
@@ -121,7 +141,7 @@ The Android app has no server inside it. To use the Claude-powered coach on the 
 2. In the app: **Settings → Coach server**, enter the server's `https://` address and the access code, **Save and test**.
 
 Server settings: `VOCALIS_ACCESS_CODE` (required header for the coach and search, so strangers cannot spend your API
-budget), `VOCALIS_ALLOW_ORIGINS` (comma-separated origins allowed to call the API from another site — `https://localhost`
+budget), `VOCALIS_SYNC_DIR` (folder for encrypted sync blobs; enables device sync — on Render's free plan it is wiped on restart, and devices simply re-upload on their next sync), `VOCALIS_ALLOW_ORIGINS` (comma-separated origins allowed to call the API from another site — `https://localhost`
 is the Android app). Requests carry your question and, only if you allow it, practice numbers — never audio.
 
 ## Learn your first Telugu song
@@ -188,26 +208,22 @@ is the Android app). Requests carry your question and, only if you allow it, pra
 | YouTube Data API search (server-side key, embeddable-only results) | ⚠️ implemented; not exercised (no key available here) |
 | YouTube inside the Android app's WebView | ⚠️ not verified on a device; YouTube may refuse embeds in WebViews (error 152/153), which the app explains |
 
-## Test and build results (last run on this machine, 2026-11-26, version 1.4.0)
+## Test and build results (last run on this machine, 2026-11-26, version 1.5.0)
 
 - `npm run typecheck`, `npm run build`: clean.
-- `npm test`: **204 passed** across 9 files — pitch detection, analysis and scoring, learning engine,
-  journey/concepts/ear training, the YouTube studio and song teacher (English, Telugu, Kannada), voice-like signals
-  (vibrato detection and centre-line scoring, slow wobble still penalised, gamaka-tolerant swara scoring, jitter/shimmer,
-  breathy and quiet singing, octave traps, background music), Carnatic lessons (sarali/alankaram patterns), weekly
-  planner, melody drafts from your own singing, tanpura tuning, Telugu/Kannada coverage, and the API server's hosted-coach
-  security (access code, origin allow-list, Kannada language).
-- `npm run test:e2e` (Edge): **22 of 24 passed** in the full run; the two failures (practice "retry is compared" and
-  "zero-to-master") are timing-sensitive under full-suite load and **passed when re-run on their own**. New browser
-  tests cover the Riyaz room (tanpura, tala, warm-up, tuner), the Carnatic path, weekly plan, reminder, gamaka and
-  coach-server settings.
-- Hosted coach: the bundled server (same steps as the Dockerfile) was run locally: 401 without the access code, accepted
-  with it, CORS allowed for `https://localhost` only. Docker itself was not available to build the image.
-- Desktop: the smoke test passed on the packaged `Vocalis.exe` (real YouTube playback, microphone allowed, camera refused).
-- Android: `assembleRelease` built and `apksigner verify` passed with the same release key as 1.1.0.
+- `npm test`: **219 passed** across 11 files. New in 1.5.0: gamaka check (same phrase slower scores high with no issues;
+  a missing oscillation, a wrong resting note and an octave-lower rendition are each handled correctly), delay
+  calibration maths, Sri Gananatha uses only Malahari swaras with G₃ only when descending, Carnatic and Hindustani
+  lessons resolve from Sa, and **sync**: keys, AES-GCM round trip, wrong key rejected, merge keeps every take and the
+  best lesson progress, deletions stay deleted, two simulated devices syncing through a real server, the stored file
+  contains no readable progress, and stale uploads are refused (409).
+- Browser tests (Edge): **25 of 25 passed** (run in two batches), including the Riyaz room, gamaka check, delay
+  calibration card, sync key creation, Carnatic and Hindustani paths, Song Studio and navigation.
+- Hosted coach (1.4.0): the bundled server refuses requests without the access code and allows only listed origins.
+- Desktop: the smoke test passes on the packaged `Vocalis.exe`. Android: release APK signed with the same key as 1.1.0.
 
-**Not verified:** a real Android phone or emulator, YouTube inside the Android WebView, Android reminders and the share
-sheet on a device, a real human voice, the Claude coach with a real key, YouTube search with a real key, the Docker image.
+**Not verified:** a real Android phone, a real voice, the gamaka check with a real teacher, the delay calibration on real
+speakers, sing-along sync timing on a real video, the AI coach with a real key, sync through a deployed server, the Docker image.
 ## Testing with your own voice
 
 Use a quiet room, a phone or laptop microphone 20–30 cm away, and no headphones unless the step says so.
@@ -249,7 +265,10 @@ If a result looks wrong, Settings → Export saves the measured numbers (never a
   a reference melody you provide. Vocalis never extracts or stores YouTube media.
 - Many official Telugu movie-song uploads disable embedding; those can only be played on YouTube.
 - The reference melody's timing is its own (bpm-based); it is not synchronised to the video's timeline.
-- Gamakas are not judged: ornament-tolerant scoring only averages oscillations; it cannot tell a correct gamaka from a wrong one.
+- Gamakas are judged only against a teacher's recorded rendition (Gamaka check); there are no built-in per-raga gamaka rules, and ornament-tolerant scoring in exercises only averages oscillations.
+- Only one geetham (Sri Gananatha) is bundled, from a published source; varnams must be entered from your teacher's notation.
+- Sing-along sync depends on how quickly YouTube starts playing (typically within 0.1–0.3 s); the scorer absorbs a constant delay but not a drifting one.
+- Sync needs your own hosted server; there are no accounts, password resets or key recovery — keep the sync key safe.
 - The tanpura is synthesised (an approximation of jawari), not a recording of a real instrument.
 - The melody draft is transcribed from your own voice and can contain wrong notes; it is labelled as a draft.
 - Reminders on desktop and in the browser appear only while Vocalis is open; Android reminders are real notifications.
@@ -264,12 +283,12 @@ If a result looks wrong, Settings → Export saves the measured numbers (never a
 
 1. Validate with real singers, microphones and phones; tune thresholds.
 2. Verify YouTube embedding inside the Android WebView; if refused, open sections in the YouTube app with deep links.
-3. Optional offset to align a reference melody with the video section for sing-along comparison.
-4. Latency calibration so absolute timing can be scored.
+3. More geethams and a varnam from verified published notation, reviewed by a teacher.
+4. Teacher-shared phrase libraries for the Gamaka check.
 5. AudioWorklet capture; pYIN smoothing.
 6. Licensed human vocal demonstrations; gamaka visualisation and teacher-recorded gamaka references.
 7. Code-signing certificate for Windows; geethams and varnams with a teacher's review.
-8. Optional accounts and sync (the `Store` already takes an injectable backend).
+8. Optional sign-in with key recovery for sync.
 
 ## Commands
 

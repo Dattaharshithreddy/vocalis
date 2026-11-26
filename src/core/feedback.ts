@@ -73,7 +73,10 @@ export function buildFeedback(exr: Exercise, a: Analysis, prev?: AttemptRecord |
         : `You gradually got later — dragging by about ${n0(r.trendMsPerBeat)} ms per beat.`);
       add('tip', r.trendMsPerBeat < 0 ? 'Feel the space between beats; breathe out slowly and wait for each one.' : 'Keep a small body movement (a nod or tap) going so the pulse carries you forward.');
     }
-    add('caution', `You were a constant ${n0(r.meanOffsetMs)} ms from the grid. That includes your device’s audio delay, which I cannot separate out, so it is not scored.`);
+    if (r.absoluteOffsetMs != null) {
+      const ab = r.absoluteOffsetMs;
+      add(Math.abs(ab) <= 50 ? 'good' : 'measured', `With your device’s measured delay (${n0(exr.deviceLatencyMs)} ms) removed, you were on average ${Math.abs(ab) <= 15 ? 'right on the beat' : `${n0(Math.abs(ab))} ms ${ab < 0 ? 'early (ahead of the beat)' : 'late (behind the beat)'}`}.`);
+    } else add('caution', `You were a constant ${n0(r.meanOffsetMs)} ms from the grid. That includes your device’s audio delay, which I cannot separate out, so it is not scored. Calibrate the delay in Settings to get this scored.`);
     if (!a.pass) { focus = 'rhythm'; add('tip', 'Try again while tapping your hand on your leg with each “ta”. Even spacing is the goal.'); }
   } else if (a.notes.length === 1) {
     const n = a.notes[0];
@@ -134,6 +137,10 @@ export function buildFeedback(exr: Exercise, a: Analysis, prev?: AttemptRecord |
       const late = timed.reduce((s, n) => s + Math.abs(n.onsetMs!), 0) / timed.length;
       if (late > 120) add('measured', `Note changes were about ${n0(late)} ms away from the grid on average (measured relative to your own overall delay).`);
       else add('good', `Note changes stayed within about ${n0(late)} ms of the grid.`);
+      if (exr.deviceLatencyMs != null) {
+        const ab = a.latencyMs - exr.deviceLatencyMs;
+        if (Math.abs(ab) >= 60) add('measured', `Overall you entered about ${n0(Math.abs(ab))} ms ${ab > 0 ? 'late' : 'early'} (your device’s measured delay removed).`);
+      }
     }
     if ((a.scores.pitch ?? 100) < 65) { focus = sung.length < a.notes.length * 0.7 ? 'pitch' : 'transitions'; add('tip', 'Play the slow version, sing just the first two notes until they lock in, then add one note at a time.'); }
     else if ((a.scores.timing ?? 100) < 60) { focus = 'rhythm'; add('tip', 'Your notes are close; now watch the moving line and change notes exactly as it touches each bar.'); }

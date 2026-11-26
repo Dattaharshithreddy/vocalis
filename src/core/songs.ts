@@ -88,6 +88,17 @@ export const BUILTIN_SONGS: Song[] = [
     phrases: [sw('Line 1', 'S S r r | G G m m'), sw('Line 2', "P P d d | N N S' S'"), sw('Line 3', "S' S' N N | d d P P"), sw('Line 4', 'm m G G | r r S S')],
   },
   {
+    id: 'sri-gananatha', title: 'Sri Gananatha (geetham)', origin: 'traditional', style: 'Pillari geetham · Purandara Dasa · Malahari, Rupaka tala', bpm: 66, swara: true,
+    description: 'The first geetham Carnatic students learn. Swaras as printed in the NIOS Carnatic Music course (Module II). Sing the swaras, then the words on the same notes.',
+    phrases: [
+      sw('Sree Gananatha sindhuravarna', "m P d S' S' r' r' S' d P m P", 'Sree Gananatha sindhuravarna'),
+      sw('Karunasagara karivadana', 'r m P d m P d P m G r S', 'Karunasagara karivadana'),
+      sw('Lambodara lakumikara', 'S r m - G r S r G r S -', 'Lambodara lakumikara'),
+      sw('Ambasuta amaravinuta', 'r m P d m P d P m G r S', 'Ambasuta amaravinuta'),
+      sw('Lambodara lakumikara (again)', 'S r m - G r S r G r S -', 'Lambodara lakumikara'),
+    ],
+  },
+  {
     id: 'alankar-1', title: 'Alankar in Bilawal', origin: 'traditional', style: 'Hindustani beginner pattern · Bilawal thaat', bpm: 80, swara: true,
     description: 'A classic three-note climbing pattern used in Hindustani training: S R G, R G m, G m P…',
     phrases: [sw('Climb 1', 'S R G , R G m ,'), sw('Climb 2', 'G m P , m P D ,'), sw('Climb 3', "P D N , D N S' ,"), sw('Descent', "S' N D , P m G , R S - ,")],

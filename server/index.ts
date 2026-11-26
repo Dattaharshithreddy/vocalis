@@ -4,7 +4,7 @@
  *  - serve the built web app in production.
  * Plain node:http to keep the dependency surface small.
  */
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -54,13 +54,13 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+function readBody(req: IncomingMessage, max = MAX_BODY): Promise<string> {
   return new Promise((ok, fail) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY) { fail(new Error('too-large')); req.destroy(); } else chunks.push(c);
+      if (size > max) { fail(new Error('too-large')); req.destroy(); } else chunks.push(c);
     });
     req.on('end', () => ok(Buffer.concat(chunks).toString('utf8')));
     req.on('error', fail);
@@ -89,17 +89,41 @@ export function createApp(provider: LLMProvider) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Vocalis-Access');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
       res.setHeader('Access-Control-Max-Age', '600');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     }
     try {
+      // ── Encrypted sync storage. The server never sees the key or the content: only an opaque blob per id.
+      const sm = /^\/api\/sync\/([0-9a-f]{64})$/.exec(url.pathname);
+      if (sm) {
+        const dir = process.env.VOCALIS_SYNC_DIR;
+        if (!dir) return json(res, 503, { error: 'Sync is not enabled on this server (set VOCALIS_SYNC_DIR).' });
+        if (!accessOk(req)) return json(res, 401, { error: 'This Vocalis server needs an access code. Enter it in Settings → Coach server.' });
+        if (rateLimited('sync:' + (req.socket.remoteAddress ?? 'unknown'), 30)) return json(res, 429, { error: 'Too many sync requests. Wait a minute.' });
+        mkdirSync(dir, { recursive: true });
+        const file = join(resolve(dir), sm[1] + '.json');
+        const current = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { version: number; iv: string; data: string; updatedAt: number }) : null;
+        if (req.method === 'GET') return current ? json(res, 200, current) : json(res, 404, { error: 'Nothing stored for this key yet.' });
+        if (req.method === 'PUT') {
+          if (!(req.headers['content-type'] ?? '').includes('application/json')) return json(res, 415, { error: 'Send JSON.' });
+          let body: { baseVersion?: unknown; iv?: unknown; data?: unknown };
+          try { body = JSON.parse(await readBody(req, 4 * 1024 * 1024)); } catch (e) { return json(res, (e as Error).message === 'too-large' ? 413 : 400, { error: 'Invalid body.' }); }
+          if (typeof body.iv !== 'string' || typeof body.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(body.iv + body.data)) return json(res, 400, { error: 'Invalid body.' });
+          if (body.baseVersion !== (current?.version ?? 0)) return json(res, 409, { error: 'Changed on another device; pull and merge first.', version: current?.version ?? 0 });
+          const next = { version: (current?.version ?? 0) + 1, iv: body.iv, data: body.data, updatedAt: Date.now() };
+          writeFileSync(file + '.tmp', JSON.stringify(next));
+          renameSync(file + '.tmp', file);
+          return json(res, 200, { version: next.version });
+        }
+        return json(res, 405, { error: 'Method not allowed.' });
+      }
       if ((url.pathname === '/api/coach' || url.pathname === '/api/youtube/search') && !accessOk(req)) {
         return json(res, 401, { error: 'This Vocalis server needs an access code. Enter it in Settings → Coach server.' });
       }
       if (url.pathname === '/api/health' && req.method === 'GET') {
         const st = await provider.status();
-        return json(res, 200, { ok: true, ai: { available: st.ok, provider: provider.name, model: st.model, detail: st.detail }, youtubeSearch: { available: !!process.env.YOUTUBE_API_KEY }, accessCodeRequired: !!process.env.VOCALIS_ACCESS_CODE });
+        return json(res, 200, { ok: true, ai: { available: st.ok, provider: provider.name, model: st.model, detail: st.detail }, youtubeSearch: { available: !!process.env.YOUTUBE_API_KEY }, accessCodeRequired: !!process.env.VOCALIS_ACCESS_CODE, sync: { available: !!process.env.VOCALIS_SYNC_DIR } });
       }
       if (url.pathname === '/api/youtube/search' && req.method === 'GET') {
         const key = process.env.YOUTUBE_API_KEY;

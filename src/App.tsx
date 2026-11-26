@@ -2,6 +2,7 @@ import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Logo } from './components/Bits';
 import { LangToggle } from './components/Explain';
 import { APP_VERSION, checkForUpdate, startReminderLoop, type UpdateInfo } from './core/platform';
+import { startAutoSync } from './core/autosync';
 import { store, useAppState } from './core/store';
 import { Coach } from './pages/Coach';
 import { Home } from './pages/Home';
@@ -87,6 +88,8 @@ export function App() {
     const st = store.get();
     return { time: st.settings.reminderTime, practisedToday: st.attempts.some((a) => new Date(a.ts).toDateString() === new Date().toDateString()) };
   }, () => setReminderDue(true)), []);
+  // Encrypted sync between devices (only when a sync key is set on this device).
+  useEffect(() => startAutoSync(), []);
   // Once-a-day update check (can be turned off in Settings).
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   useEffect(() => {

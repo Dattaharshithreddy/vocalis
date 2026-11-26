@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LESSONS, PATHWAYS } from '../src/core/curriculum';
+import { LESSONS, PATHWAYS, SRI_GANANATHA } from '../src/core/curriculum';
+import { parseSwaraLine } from '../src/core/songs';
 import { EAR_GAMES, ROUNDS, seeded } from '../src/core/ear';
 import { resolveExercise } from '../src/core/exercises';
 import { weekPlan, weakestSkill } from '../src/core/planner';
@@ -11,8 +12,8 @@ import { profileWithHome, settings } from './helpers';
 
 describe('Carnatic path', () => {
   const carnatic = LESSONS.filter((l) => l.pathway === 'carnatic');
-  it('has seven lessons in the traditional order and appears as a pathway', () => {
-    expect(carnatic.map((l) => l.id)).toEqual(['c01', 'c02', 'c03', 'c04', 'c05', 'c06', 'c07']);
+  it('has ten lessons in the traditional order and appears as a pathway', () => {
+    expect(carnatic.map((l) => l.id)).toEqual(['c01', 'c02', 'c03', 'c04', 'c05', 'c06', 'c07', 'c08', 'c09', 'c10']);
     expect(PATHWAYS.some((p) => p.id === 'carnatic')).toBe(true);
   });
   it('every exercise resolves from the singer’s Sa with only Mayamalavagowla swaras in the varisai lessons', () => {
@@ -94,5 +95,22 @@ describe('tanpura and updates', () => {
     expect(newerThan('v1.10.0', '1.9.3')).toBe(true);
     expect(newerThan('v1.4.0', '1.4.0')).toBe(false);
     expect(newerThan('1.3.9', '1.4.0')).toBe(false);
+  });
+});
+
+describe('geetham and Hindustani path', () => {
+  it('Sri Gananatha uses only Malahari swaras (S R1 M1 P D1, and G3 only when descending) with the NIOS opening line', () => {
+    const allowed = new Set([0, 1, 4, 5, 7, 8]);
+    for (const line of Object.values(SRI_GANANATHA)) for (const s of parseSwaraLine(line)) if (s.semi != null) expect(allowed.has(((s.semi % 12) + 12) % 12)).toBe(true);
+    expect(parseSwaraLine(SRI_GANANATHA.a).map((s) => s.semi)).toEqual([5, 7, 8, 12, 12, 13, 13, 12, 8, 7, 5, 7]);
+    // Ga (4) appears only after a higher swara (descending), as in Malahari's avarohana.
+    const b = parseSwaraLine(SRI_GANANATHA.b).map((s) => s.semi!);
+    b.forEach((x, i) => { if (x === 4) expect(b[i - 1]).toBeGreaterThan(4); });
+  });
+  it('Hindustani path has four lessons whose exercises all resolve from Sa', () => {
+    const h = LESSONS.filter((l) => l.pathway === 'hindustani');
+    expect(h.map((l) => l.id)).toEqual(['h01', 'h02', 'h03', 'h04']);
+    expect(PATHWAYS.some((p) => p.id === 'hindustani')).toBe(true);
+    for (const l of h) for (const it of l.items) expect(resolveExercise(it.spec, profileWithHome(57), settings).targets.length).toBeGreaterThan(0);
   });
 });

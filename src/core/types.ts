@@ -66,6 +66,8 @@ export interface Exercise {
   tuning: Tuning;
   /** Swara exercises with ornament-tolerant scoring on: oscillations around a swara are averaged before scoring. */
   ornamentTolerant?: boolean;
+  /** Measured round-trip audio delay of this device (Settings → calibrate), if known. */
+  deviceLatencyMs?: number | null;
 }
 
 export interface NoteResult {
@@ -99,6 +101,8 @@ export interface RhythmResult {
   jitterMs: number;
   /** >0 = gradually later (dragging), <0 = gradually earlier (rushing). */
   trendMsPerBeat: number;
+  /** With a calibrated device delay: how early (<0) or late (>0) you were, with the device's delay removed. */
+  absoluteOffsetMs?: number | null;
 }
 
 export type Confidence = 'high' | 'medium' | 'low';
@@ -197,6 +201,13 @@ export interface Settings {
   coachServer: string | null;
   /** Access code for that server, if it requires one. Stored only on this device. */
   coachAccessCode: string | null;
+  /** Measured audio delay of this device in ms (speaker → microphone), or null if not calibrated. */
+  latencyMs: number | null;
+  /** Private sync key (stays on this device; never sent to any server). */
+  syncKey: string | null;
+  /** Sync automatically when the app opens and after practice. */
+  autoSync: boolean;
+  lastSyncAt: number | null;
 }
 
 export interface SongPhrase { name: string; steps: Step[]; lyric?: string }
@@ -230,7 +241,13 @@ export interface AppState {
   ear: Record<string, { best: number; plays: number; last: number; ts: number }>;
   /** Songs learned from YouTube links. Only IDs, timestamps and the learner's own notation are stored — never media. */
   ytSongs: YtSong[];
+  /** Teacher phrases for the gamaka check: pitch contours (cents above Sa, numbers only — never audio). */
+  gamakaRefs: GamakaRef[];
+  /** Ids of deleted songs/sections/phrases, so sync does not bring them back. */
+  tombstones: string[];
 }
+
+export interface GamakaRef { id: string; name: string; saMidi: number; rate: number; cents: number[]; createdAt: number }
 
 export type ReferenceSource = 'none' | 'swara' | 'notes' | 'midi';
 export interface SectionReference {
@@ -241,6 +258,8 @@ export interface SectionReference {
   bpm: number;
   /** For 'notes' and 'midi': absolute MIDI of the first sounding note. Swaras are relative to Sa. */
   absoluteMidi?: number;
+  /** Seconds after the section start at which the reference's first note begins in the video (for sing-along sync). */
+  videoOffsetSec?: number;
   /** Shown everywhere the reference is used, e.g. "Swara notation you entered on 12 Nov". */
   provenance: string;
   updatedAt: number;

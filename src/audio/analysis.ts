@@ -245,6 +245,11 @@ export function analyze(ex: Exercise, raw: Frame[]): Analysis {
     }
     const jitterScore = r.matched >= 2 ? lin(r.jitterMs, 20, 120) : 0;
     scores.timing = Math.max(0, jitterScore * (r.matched / r.expected) - Math.min(20, 5 * Math.max(0, r.extra)));
+    if (ex.deviceLatencyMs != null && r.matched >= 2) {
+      // Device delay known: what is left of the constant offset is the singer's own early/late placement.
+      r.absoluteOffsetMs = r.meanOffsetMs - ex.deviceLatencyMs;
+      scores.timing = Math.max(0, scores.timing - Math.min(30, Math.max(0, (Math.abs(r.absoluteOffsetMs) - 50) / 5)));
+    }
     scores.overall = scores.timing;
   } else if (kind === 'free') {
     // No reference melody: describe the voice only. Nothing is compared with a target and nothing is scored.

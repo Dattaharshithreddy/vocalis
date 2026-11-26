@@ -37,7 +37,8 @@ interface Props {
   onListen?: () => void;
   listenLabel?: string;
   /** Called when the microphone actually starts capturing, and when the take ends or is cancelled. */
-  onRecordStart?: () => void;
+  /** Called when recording starts; leadSec = seconds until the exercise timeline's t = 0 (the count-in). */
+  onRecordStart?: (leadSec: number) => void;
   onRecordEnd?: () => void;
 }
 
@@ -188,7 +189,7 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult, onList
         if (c !== lastCount) { lastCount = c; setCountBeat(c + 1); }
       }
       if (t >= -0.2) {
-        if (!recStarted) { recStarted = true; session.startRecording(); onRecordStart?.(); if (exr.timed) setPhase('recording'); }
+        if (!recStarted) { recStarted = true; session.startRecording(); onRecordStart?.(Math.max(0, -t)); if (exr.timed) setPhase('recording'); }
         const f = session.readFrame(t);
         frames.current.push(f);
         const voiced = f.hz != null && f.clarity >= 0.8;

@@ -442,3 +442,11 @@ textarea { resize: vertical; font-family: inherit; }
 .week-day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .week-day.done { background: color-mix(in srgb, var(--good) 14%, var(--field)); }
 @media (max-width: 520px) { .week-day .small:not(.muted) { display: none; } }
+
+/* Gamaka check + sync card */
+.contour-chart { width: 100%; max-width: 420px; height: 130px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; }
+.contour-chart polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.contour-chart .ct-teacher { stroke: var(--muted); opacity: 0.8; }
+.contour-chart .ct-you { stroke: var(--accent); }
+.sync-card { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.sync-card summary { cursor: pointer; font-weight: 700; }
