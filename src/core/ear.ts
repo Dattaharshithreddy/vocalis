@@ -98,6 +98,34 @@ export const EAR_GAMES: EarGame[] = [
     },
   },
   {
+    id: 'ragas', title: 'Which raga?', icon: '◈', stage: 'advanced',
+    blurb: 'Hear the arohana and avarohana from Sa. Is it Mohanam, Shankarabharanam, Kalyani or Hindolam?',
+    how: 'Listen for what is missing or different: Mohanam has no Ma or Ni; Hindolam has no Ri or Pa; Kalyani’s Ma is higher than Shankarabharanam’s.',
+    make: (r) => {
+      const R: [string, number[]][] = [
+        ['Mohanam', [0, 2, 4, 7, 9, 12]], ['Shankarabharanam', [0, 2, 4, 5, 7, 9, 11, 12]],
+        ['Kalyani', [0, 2, 4, 6, 7, 9, 11, 12]], ['Hindolam', [0, 3, 5, 8, 10, 12]],
+      ];
+      const k = between(r, 0, R.length - 1);
+      const sa = between(r, 50, 57);
+      const up = R[k][1], down = [...up].reverse().slice(1);
+      return { prompt: 'Which raga is this (arohana then avarohana from Sa)?', play: { type: 'drone', midi: sa, sec: (up.length + down.length) * 0.55 + 0.6, bpm: 110, over: [...up, ...down].map((s) => [sa + s, 1] as [number, number]) },
+        options: R.map((x) => x[0]), answer: k, explain: `${R[k][0]}: ${up.map((s) => ['S', 'r', 'R', 'g', 'G', 'm', 'M', 'P', 'd', 'D', 'n', 'N'][s % 12]).join(' ')}'.` };
+    },
+  },
+  {
+    id: 'swaras-all', title: 'All seven swaras', icon: 'स', stage: 'advanced',
+    blurb: 'Hear Sa, then any swara of Shankarabharanam (Ri to upper Sa). Name it.',
+    how: 'Keep Sa ringing in your mind and sing up the scale silently to the new note.',
+    make: (r) => {
+      const sw: [string, number][] = [['Ri', 2], ['Ga', 4], ['Ma', 5], ['Pa', 7], ['Dha', 9], ['Ni', 11], ['Sa′', 12]];
+      const k = between(r, 0, sw.length - 1);
+      const sa = between(r, 50, 57);
+      return { prompt: 'The first note is Sa. Which swara comes next?', play: { type: 'drone', midi: sa, sec: 4.2, bpm: 60, over: [[sa, 1.5], [null, 0.3], [sa + sw[k][1], 2]] },
+        options: sw.map((s) => s[0]), answer: k, explain: `${sw[k][0]} is ${sw[k][1]} semitones above Sa.` };
+    },
+  },
+  {
     id: 'intervals-all', title: 'All intervals', icon: '✦', stage: 'advanced',
     blurb: 'Every common interval from a minor 2nd to the octave, going up or down.',
     how: 'Eight choices. Sing the two notes quietly to yourself and count steps if unsure.',

@@ -1,3 +1,4 @@
+import { api } from '../core/platform';
 import { useEffect, useMemo, useState } from 'react';
 import { noteName } from '../audio/notes';
 import { ExerciseRunner } from '../components/ExerciseRunner';
@@ -21,14 +22,14 @@ function LearnAnySong() {
   const s = useAppState();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
-  const [lang, setLang] = useState<'te' | 'en' | 'other'>('te');
+  const [lang, setLang] = useState<'te' | 'kn' | 'en' | 'other'>('te');
   const [error, setError] = useState<string | null>(null);
   const [searchOn, setSearchOn] = useState<boolean | null>(null);
   const [results, setResults] = useState<{ videoId: string; title: string; channel: string }[] | null>(null);
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     let alive = true;
-    fetch('/api/health').then((r) => r.json()).then((b) => { if (alive) setSearchOn(!!b?.youtubeSearch?.available); }).catch(() => { if (alive) setSearchOn(false); });
+    api('/api/health').then((r) => r.json()).then((b) => { if (alive) setSearchOn(!!b?.youtubeSearch?.available); }).catch(() => { if (alive) setSearchOn(false); });
     return () => { alive = false; };
   }, []);
 
@@ -50,7 +51,7 @@ function LearnAnySong() {
     if (q.length < 2) { setError('Type the song name first.'); return; }
     setSearching(true); setError(null);
     try {
-      const r = await fetch(`/api/youtube/search?q=${encodeURIComponent(q)}`);
+      const r = await api(`/api/youtube/search?q=${encodeURIComponent(q)}`);
       const b = await r.json().catch(() => null);
       if (!r.ok) throw new Error(b?.error ?? 'Search failed.');
       setResults(b.items ?? []);
@@ -62,14 +63,14 @@ function LearnAnySong() {
     <section className="card glow learn-any" data-testid="learn-any">
       <p className="eyebrow">New · Learn any song</p>
       <h2>Learn a song from YouTube</h2>
-      <p className="muted small">Paste a link to your favourite song — Telugu film songs welcome. You will watch it inside Vocalis, mark one line at a time, and practise with your microphone. Vocalis cannot hear the video itself: add the swaras or notes for a line to get note-by-note comparison.</p>
+      <p className="muted small">Paste a link to your favourite song — Telugu and Kannada film songs welcome. You will watch it inside Vocalis, mark one line at a time, and practise with your microphone. Vocalis cannot hear the video itself: add the swaras or notes for a line to get note-by-note comparison.</p>
       <div className="grid two">
         <label className="field"><span>Song name <em className="muted">(optional)</em></span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Samajavaragamana" maxLength={200} data-testid="yt-name" /></label>
         <label className="field"><span>YouTube link</span><input value={url} onChange={(e) => { setUrl(e.target.value); setError(null); }} placeholder="https://www.youtube.com/watch?v=… or youtu.be/…" inputMode="url" data-testid="yt-url" onKeyDown={(e) => { if (e.key === 'Enter') load(); }} /></label>
       </div>
       <div className="row wrap">
         <div className="chips">
-          {([['te', 'Telugu'], ['en', 'English'], ['other', 'Other']] as const).map(([id, n]) => <button key={id} className={`chip selectable ${lang === id ? 'on' : ''}`} onClick={() => setLang(id)}>{n}</button>)}
+          {([['te', 'Telugu'], ['kn', 'Kannada'], ['en', 'English'], ['other', 'Other']] as const).map(([id, n]) => <button key={id} className={`chip selectable ${lang === id ? 'on' : ''}`} onClick={() => setLang(id)}>{n}</button>)}
         </div>
         <button className="btn primary" onClick={load} disabled={!url.trim()} data-testid="yt-load">Open in studio</button>
         {searchOn && <button className="btn" onClick={() => void search()} disabled={searching} data-testid="yt-search">{searching ? 'Searching…' : 'Search YouTube'}</button>}

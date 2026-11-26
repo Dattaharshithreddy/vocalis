@@ -88,6 +88,8 @@ export function buildFeedback(exr: Exercise, a: Analysis, prev?: AttemptRecord |
       const better = Math.abs(n.secondHalfCents) < Math.abs(n.firstHalfCents);
       add('measured', `In the first half you were ${n0(Math.abs(n.firstHalfCents))} cents ${n.firstHalfCents < 0 ? 'flat' : 'sharp'}; in the second half ${n0(Math.abs(n.secondHalfCents))} cents ${n.secondHalfCents < 0 ? 'flat' : 'sharp'} — you ${better ? 'moved closer to the note as you went' : 'started closer and then moved away'}.`);
     }
+    if (n.vibrato) add('measured', `I heard a regular vibrato on this note (about ${n.vibrato.rateHz.toFixed(1)} Hz, ±${n0(n.vibrato.depthCents)} cents). Tuning and steadiness were measured on its centre, so the vibrato itself is not counted as wobble.`);
+    else if (n.centreLine) add('measured', 'Ornament-tolerant scoring was on: oscillations around the swara were averaged before scoring. Vocalis does not judge whether a gamaka is correct for the raga.');
     if (n.stabilityCents > 25) add('measured', `Once settled, your pitch wavered by about ±${n0(n.stabilityCents)} cents.`);
     else if (Number.isFinite(n.stabilityCents)) add('good', `Your pitch held steady within about ±${n0(n.stabilityCents)} cents.`);
     if (Math.abs(n.driftCentsPerSec) >= 8) add('measured', `The note slid ${n.driftCentsPerSec < 0 ? 'downward' : 'upward'} at about ${n0(Math.abs(n.driftCentsPerSec))} cents per second.`);
@@ -114,6 +116,9 @@ export function buildFeedback(exr: Exercise, a: Analysis, prev?: AttemptRecord |
     headline = a.scores.overall >= 85 ? 'Accurate and in time' : a.pass ? 'Good — a few notes to polish' : 'Let’s tighten this pattern';
     if (a.octaveShift !== 0) add('measured', `You sang the pattern ${Math.abs(a.octaveShift)} octave${Math.abs(a.octaveShift) > 1 ? 's' : ''} ${a.octaveShift < 0 ? 'lower' : 'higher'} than written; tuning is scored within that octave.`);
     add('measured', `${good} of ${a.notes.length} notes were within ±${exr.tolerance} cents. Average distance from the targets: ${n0(a.summary.meanAbsCents)} cents.`);
+    const vib = a.notes.filter((n) => n.vibrato);
+    if (vib.length) add('measured', `Vibrato was detected on ${vib.length} note${vib.length > 1 ? 's' : ''}; those were measured on the centre of the vibrato.`);
+    else if (a.notes.some((n) => n.centreLine)) add('measured', 'Ornament-tolerant scoring was on: oscillations around each swara were averaged before scoring. Vocalis does not judge whether a gamaka is correct for the raga.');
     if (off.length) add('measured', `Furthest off: ${off.slice(0, 3).map((n) => `${n.label} (${n0(Math.abs(n.medianCents))} cents ${n.medianCents < 0 ? 'flat' : 'sharp'})`).join(', ')}.`);
     if (missed.length) add('measured', `No steady pitch was detected on ${missed.length === 1 ? 'one note' : `${missed.length} notes`} (${missed.slice(0, 4).map((n) => n.label).join(', ')}).`);
     // Do higher notes run flat / lower notes run sharp?

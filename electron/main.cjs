@@ -97,13 +97,13 @@ function buildMenu() {
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(async () => {
-  // Microphone only, only for Vocalis's own page. Nothing else (camera, location, notifications…).
+  // Microphone (audio only) and practice-reminder notifications, only for Vocalis's own page. Nothing else.
   const ours = (url) => typeof url === 'string' && url.startsWith(ORIGIN);
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
     const audioOnly = permission === 'media' && (details.mediaTypes ?? []).every((t) => t === 'audio');
-    cb(audioOnly && ours(details.requestingUrl ?? wc.getURL()));
+    cb((audioOnly || permission === 'notifications') && ours(details.requestingUrl ?? wc.getURL()));
   });
-  session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => permission === 'media' && ours(origin + '/'));
+  session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => (permission === 'media' || permission === 'notifications') && ours(origin + '/'));
 
   if (await portInUse()) {
     dialog.showErrorBox('Vocalis', `Port ${PORT} is already in use (is Vocalis already running in another window?). Close it and try again.`);

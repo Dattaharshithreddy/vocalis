@@ -1,0 +1,9 @@
+﻿node_modules
+dist
+android
+release-desktop
+electron/server.cjs
+.env
+*.jks
+test-results
+playwright-report

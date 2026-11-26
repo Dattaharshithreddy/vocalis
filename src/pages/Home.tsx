@@ -3,6 +3,7 @@ import { todayPlan } from '../core/engine';
 import { journey, nextStep } from '../core/journey';
 import { dailyStats, dayKey, streak } from '../core/stats';
 import { useAppState } from '../core/store';
+import { weekPlan } from '../core/planner';
 import { SKILLS } from '../core/types';
 
 const SKILL_ICON: Record<string, string> = { pitch: '◎', stability: '━', transitions: '⤴', rhythm: '♩', breath: '☁', melody: '♫' };
@@ -48,6 +49,8 @@ export function Home() {
         <div className="card stat"><span className="stat-icon">🎙</span><span className="stat-num">{s.attempts.length}</span><span className="stat-label">takes measured</span></div>
       </div>
 
+      <WeekPlanCard />
+
       <section className="card">
         <div className="row between"><h2>Your journey</h2><a className="link" href="#/learn">Open →</a></div>
         <JourneyMap stages={stages} compact />
@@ -80,5 +83,25 @@ export function Home() {
         </section>
       </div>
     </div>
+  );
+}
+
+function WeekPlanCard() {
+  const s = useAppState();
+  const days = weekPlan(s);
+  const today = days.find((d) => d.today) ?? days[0];
+  return (
+    <section className="card" data-testid="week-plan">
+      <div className="row between"><h2>This week’s plan</h2><a className="link" href="#/settings">Reminder ⚙</a></div>
+      <div className="week-strip">
+        {days.map((d) => (
+          <div key={d.date} className={`week-day ${d.today ? 'today' : ''} ${d.practisedMin > 0 ? 'done' : ''}`} title={`Focus: ${d.focus}`}>
+            <strong>{d.weekday}</strong><span className="small">{d.focus}</span><span className="small muted">{d.practisedMin > 0 ? `✓ ${d.practisedMin} min` : d.rest ? 'light' : '—'}</span>
+          </div>
+        ))}
+      </div>
+      <p className="eyebrow">Today · {today.focus}</p>
+      <ol className="plan">{today.blocks.map((b, i) => <li key={i}><a href={b.href}><strong>{b.title}</strong></a><span className="small muted"> — about {b.minutes} min</span></li>)}</ol>
+    </section>
   );
 }

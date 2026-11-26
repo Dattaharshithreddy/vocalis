@@ -1,0 +1,16 @@
+﻿# One-click deploy of the Vocalis coach server on Render (https://render.com). Free plan works for personal use.
+services:
+  - type: web
+    name: vocalis-coach
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false          # paste your key in the Render dashboard; it never goes into the repository
+      - key: VOCALIS_ACCESS_CODE
+        generateValue: true  # a random code; copy it into the app: Settings → Coach server
+      - key: VOCALIS_ALLOW_ORIGINS
+        value: https://localhost   # the Android app's origin
+      - key: YOUTUBE_API_KEY
+        sync: false          # optional: enables song search

@@ -295,6 +295,16 @@ describe('Telugu / English song teacher', () => {
     const ctx = songCoachContext(s, song([sec]), sec, false);
     expect(ctx.section!.reference).toBeNull();
     expect(ctx.learner).toBeNull();
-    expect(ctx.section!.lastTakes[0].score).toMatch(/not scored/);
+    // Sharing off: no practice results at all, including this section's takes.
+    expect(ctx.section!.lastTakes).toEqual([]);
+    const shared = songCoachContext(s, song([sec]), sec, true);
+    expect(shared.section!.lastTakes[0].score).toMatch(/not scored/);
+  });
+  it('the teacher answers in Kannada, and Kannada lyrics get a transliteration', () => {
+    const sec = { ...section(), lyrics: 'ಮನಸು' };
+    const r = songTeacher('ಈ ಪದಗಳನ್ನು ಸರಿಯಾಗಿ ಉಚ್ಚರಿಸಲು ಸಹಾಯ ಮಾಡಿ', state(), song([sec]), sec, 'kn');
+    expect(r.blocks.some((b) => b.text.includes('manasu'))).toBe(true);
+    expect(r.blocks.filter((b) => b.kind === 'general').every((b) => /[ಀ-೿]/.test(b.text))).toBe(true);
+    expect(classifySongQuestion('ಗಂಟಲು ನೋವು ಇದೆ')).toBe('safety');
   });
 });

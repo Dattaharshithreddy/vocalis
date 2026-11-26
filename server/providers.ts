@@ -15,7 +15,7 @@ export const CoachReplySchema = z.object({
 export type CoachReplyData = z.infer<typeof CoachReplySchema>;
 
 export interface CoachTurn { role: 'user' | 'coach'; text: string }
-export interface CoachInput { question: string; history: CoachTurn[]; context: unknown | null; language?: 'en' | 'te' }
+export interface CoachInput { question: string; history: CoachTurn[]; context: unknown | null; language?: 'en' | 'te' | 'kn' }
 
 export interface LLMProvider {
   readonly name: string;
@@ -46,7 +46,7 @@ Song learning (when the context contains "song"):
 - Label every claim with its source in square brackets at the start of the sentence: [Reference], [Your recording], [Your words], [General advice] or [Estimate].
 - If the melody is needed and section.reference is null, ask the learner to enter swaras or note names, or import a MIDI file they are allowed to use.
 - Telugu film songs: use pallavi/charanam terminology; swaras are relative to the learner's Sa.
-- If "language" is "te", answer in simple Telugu script, adding English music terms in brackets where helpful.`;
+- If "language" is "te", answer in simple Telugu script; if it is "kn", answer in simple Kannada script. Add English music terms in brackets where helpful.`;
 
 /** Preference order, strongest first. Only ids the account's Models API actually lists are used. */
 const MODEL_PREFERENCE = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-opus-4-8', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-5-5', 'claude-haiku-4-5'];

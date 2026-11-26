@@ -15,7 +15,7 @@ describe('Telugu / Kannada explanations', () => {
   });
   it('no key points at content that does not exist (stale keys)', () => {
     const valid = new Set([...CONCEPTS.flatMap((c) => [c.id, ...c.sections.map((_, i) => `${c.id}.s${i}`)]), ...LESSONS.map((l) => l.id)]);
-    const stale = Object.keys(TX).filter((k) => !k.startsWith('studio.') && !k.startsWith('results.') && !valid.has(k));
+    const stale = Object.keys(TX).filter((k) => !/^(studio|results|riyaz|warmup|onboard)\./.test(k) && !valid.has(k));
     expect(stale).toEqual([]);
   });
   it('each entry is really written in its script', () => {
@@ -39,5 +39,21 @@ describe('Telugu / Kannada explanations', () => {
     expect(hydrate({ version: 1, settings: {} }).settings.explainLangs).toEqual([]);
     expect(hydrate({ version: 1, settings: { explainLangs: ['te', 'xx', 'te', 'kn'] } }).settings.explainLangs).toEqual(['te', 'kn']);
     expect(hydrate({ version: 1, settings: { explainLangs: 'te' } }).settings.explainLangs).toEqual([]);
+  });
+});
+
+describe('every Explain key used in the UI exists', () => {
+  it('no screen asks for a missing explanation', async () => {
+    const { readdirSync } = await import('node:fs');
+    const files = readdirSync('src/pages').map((f) => 'src/pages/' + f).concat(readdirSync('src/components').map((f) => 'src/components/' + f));
+    const missing: string[] = [];
+    for (const f of files) {
+      const src = readFileSync(f, 'utf8');
+      for (const m of src.matchAll(/<Explain k="([^"]+)"/g)) if (!TX[m[1]]) missing.push(f + ': ' + m[1]);
+    }
+    // Keys built from a step number: onboarding has 5 baseline checks, the warm-up has 6 steps.
+    for (let i = 0; i < 5; i++) if (!TX[`onboard.check${i}`]) missing.push(`onboard.check${i}`);
+    for (let i = 0; i < 6; i++) if (!TX[`warmup.${i}`]) missing.push(`warmup.${i}`);
+    expect(missing).toEqual([]);
   });
 });

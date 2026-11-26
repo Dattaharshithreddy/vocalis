@@ -7,6 +7,7 @@ import { SKILLS, type SkillId } from '../core/types';
 import { Chips } from './Onboarding';
 import { toggleExplainLang } from '../components/Explain';
 import { EXPLAIN_LANGS } from '../i18n/explain';
+import { api, APP_VERSION, checkForUpdate, normaliseServer, platformName, saveTextFile, setDailyReminder } from '../core/platform';
 
 const STYLES = ['Telugu film songs', 'Carnatic', 'Hindustani', 'Devotional / bhajans', 'Bollywood', 'Pop', 'Rock', 'Folk', 'Western classical'];
 const LANGS = ['Telugu', 'Hindi', 'English', 'Tamil', 'Kannada', 'Malayalam', 'Sanskrit'];
@@ -19,11 +20,22 @@ export function SettingsPage() {
   const tonic = tonicNote(p);
   const toggle = (key: 'styles' | 'languages', v: string) => store.updateProfile({ [key]: p[key].includes(v) ? p[key].filter((x) => x !== v) : [...p[key], v] });
 
-  const exportData = () => {
-    const url = URL.createObjectURL(new Blob([store.exportJson()], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = `vocalis-progress-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const exportData = async () => {
+    try {
+      const how = await saveTextFile(`vocalis-progress-${new Date().toISOString().slice(0, 10)}.json`, store.exportJson());
+      setMsg(how === 'shared' ? 'Choose where to save or send your data file.' : 'Your data file was downloaded.');
+    } catch (e) { setMsg('Could not export: ' + ((e as Error).message || 'unknown error')); }
+  };
+  const [remMsg, setRemMsg] = useState<string | null>(null);
+  const setReminder = async (time: string | null) => {
+    store.updateSettings({ reminderTime: time });
+    try { setRemMsg(await setDailyReminder(time)); } catch (e) { setRemMsg((e as Error).message); }
+  };
+  const [upd, setUpd] = useState<string | null>(null);
+  const checkNow = async () => {
+    setUpd('Checking…');
+    const u = await checkForUpdate();
+    setUpd(u ? `Vocalis ${u.version} is available.` : `You have the latest version (${APP_VERSION}), or GitHub could not be reached.`);
   };
   const importData = async (f: File | undefined) => {
     if (!f) return;
@@ -61,6 +73,17 @@ export function SettingsPage() {
         <p className="small muted">These explanations were written for Vocalis with AI help and have not yet been checked by a native-speaking music teacher. Numbers in measured feedback stay in English.</p>
       </section>
 
+      <section className="card" data-testid="reminder-settings">
+        <h2>Daily practice reminder</h2>
+        <label className="checkline"><input type="checkbox" checked={set.reminderTime != null} onChange={(e) => void setReminder(e.target.checked ? set.reminderTime ?? '19:00' : null)} data-testid="reminder-on" />
+          <span><strong>Remind me to practise every day</strong></span></label>
+        {set.reminderTime != null && (
+          <label className="field inline"><span>At</span><input type="time" value={set.reminderTime} onChange={(e) => e.target.value && void setReminder(e.target.value)} data-testid="reminder-time" /></label>
+        )}
+        <p className="small muted">{platformName() === 'android' ? 'Android shows the reminder even when Vocalis is closed.' : 'On this device the reminder appears while Vocalis is open (minimised is fine), and only on days you have not practised yet.'}</p>
+        {remMsg && <p className="banner info small" role="status">{remMsg}</p>}
+      </section>
+
       <section className="card">
         <h2>Indian music</h2>
         <div className="field"><span>Your Sa (tonic) for swara exercises</span>
@@ -75,6 +98,9 @@ export function SettingsPage() {
             <button className={`chip selectable ${set.tuning === 'equal' ? 'on' : ''}`} onClick={() => store.updateSettings({ tuning: 'equal' })}>Equal temperament (keyboard / harmonium)</button>
             <button className={`chip selectable ${set.tuning === 'just' ? 'on' : ''}`} onClick={() => store.updateSettings({ tuning: 'just' })} data-testid="tuning-just">Just intonation (ratios from Sa)</button>
           </div>
+          <label className="checkline"><input type="checkbox" checked={set.gamakaTolerant} onChange={(e) => store.updateSettings({ gamakaTolerant: e.target.checked })} data-testid="gamaka-tolerant" />
+            <span><strong>Ornament-tolerant swara scoring (gamakas).</strong> In swara exercises, oscillations around a swara are averaged and the centre is scored. Use it once your teacher has started you on gamakas. Vocalis does not judge whether a gamaka is correct for the raga.</span></label>
+          <p className="small muted">Regular vibrato (4–8 Hz) is always detected automatically and measured on its centre, in every exercise.</p>
           <p className="small muted">Just intonation places swaras at simple ratios from Sa (for example Pa = 3:2, Ga₃ = 5:4), which differ from keyboard tuning by up to about 18 cents. It is one common set of ratios; traditions and ragas vary, and gamakas are not modelled. Western exercises always use equal temperament.</p></div>
       </section>
 
@@ -111,7 +137,7 @@ export function SettingsPage() {
         <label className="checkline"><input type="checkbox" checked={set.shareHistoryWithCoach} onChange={(e) => store.updateSettings({ shareHistoryWithCoach: e.target.checked })} />
           <span><strong>Let the coach use my practice history.</strong></span></label>
         <div className="row wrap">
-          <button className="btn" onClick={exportData}>Export my data</button>
+          <button className="btn" onClick={() => void exportData()} data-testid="export-data">Export my data</button>
           <button className="btn" onClick={() => fileRef.current?.click()}>Import data</button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
           <button className="btn danger" data-testid="delete-all" onClick={() => { if (window.confirm('Delete all Vocalis data on this device? This cannot be undone.')) { store.reset(); window.location.hash = '#/'; } }}>Delete all my data</button>
@@ -119,10 +145,53 @@ export function SettingsPage() {
         {msg && <p className="banner info" role="status">{msg}</p>}
       </section>
 
+      <CoachServerCard />
+
+      <section className="card">
+        <h2>Updates</h2>
+        <p className="small">You have Vocalis <strong>{APP_VERSION}</strong> ({platformName()}).</p>
+        <label className="checkline"><input type="checkbox" checked={set.checkUpdates} onChange={(e) => store.updateSettings({ checkUpdates: e.target.checked })} />
+          <span>Check once a day for a newer version. This asks GitHub’s public release list; nothing about you or your practice is sent.</span></label>
+        <button className="btn small" onClick={() => void checkNow()}>Check now</button>
+        {upd && <p className="small" role="status">{upd}</p>}
+      </section>
+
       <section className="card">
         <h2>Vocal health</h2>
         <p className="small">Warm up gently, keep sessions short, drink water, and rest when your voice feels tired. Never sing through pain, strain or hoarseness. If discomfort or voice changes persist for more than about two weeks, see a doctor (ENT) or a qualified voice specialist. Vocalis measures pitch and timing only and cannot assess your vocal health.</p>
       </section>
     </div>
+  );
+}
+
+function CoachServerCard() {
+  const set = useAppState().settings;
+  const [addr, setAddr] = useState(set.coachServer ?? '');
+  const [code, setCode] = useState(set.coachAccessCode ?? '');
+  const [msg, setMsg] = useState<string | null>(null);
+  const save = async () => {
+    const base = addr.trim() ? normaliseServer(addr) : null;
+    if (addr.trim() && !base) { setMsg('Enter a full https:// address, for example https://my-vocalis.onrender.com'); return; }
+    store.updateSettings({ coachServer: base, coachAccessCode: code.trim() || null });
+    if (!base) { setMsg('Using the built-in server of this app' + (platformName() === 'android' ? ' — on Android there is none, so the built-in rule-based coach is used.' : '.')); return; }
+    setMsg('Checking the server…');
+    try {
+      const r = await api('/api/health', { signal: AbortSignal.timeout(10000) });
+      const b = await r.json() as { ai?: { available: boolean; model: string | null; detail: string } };
+      setMsg(b.ai?.available ? `Connected. AI coach ready (${b.ai.model}).` : `Connected, but the AI coach is off on that server: ${b.ai?.detail ?? 'unknown reason'}`);
+    } catch { setMsg('Could not reach that server. Check the address, your internet connection, and that the server allows this app (VOCALIS_ALLOW_ORIGINS).'); }
+  };
+  return (
+    <section className="card" data-testid="coach-server">
+      <h2>Coach server (optional)</h2>
+      <p className="small muted">{platformName() === 'android'
+        ? 'The phone app has no server inside it, so the AI coach needs your own hosted Vocalis server (see “Hosting the coach” in the README). Without one, the built-in coach answers.'
+        : 'Leave empty to use this app’s own server. Fill in only to use a Vocalis server you host elsewhere.'}</p>
+      <label className="field"><span>Server address</span><input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="https://my-vocalis.onrender.com" inputMode="url" data-testid="coach-server-addr" /></label>
+      <label className="field"><span>Access code (if your server uses one)</span><input value={code} onChange={(e) => setCode(e.target.value)} type="password" autoComplete="off" data-testid="coach-server-code" /></label>
+      <button className="btn small" onClick={() => void save()} data-testid="coach-server-save">Save and test</button>
+      {msg && <p className="small" role="status">{msg}</p>}
+      <p className="small muted">What is sent: your question, and practice numbers only if “Let the coach use my practice history” is on. Never audio.</p>
+    </section>
   );
 }

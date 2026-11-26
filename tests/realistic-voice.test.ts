@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/audio/analysis';
 import { detectPitch } from '../src/audio/pitch';
 import { midiToHz } from '../src/audio/notes';
-import { ex, resolveExercise } from '../src/core/exercises';
+import { ex, resolveExercise, tonicNote } from '../src/core/exercises';
 import { buildFeedback } from '../src/core/feedback';
 import { capture, concat, mix, noise, profileWithHome, rng, settings, silence, SR, tone } from './helpers';
 
@@ -69,11 +69,50 @@ describe('vibrato', () => {
     const a = analyze(match, take(voice(A3, 2.6, { vibratoCents: 60, vibratoHz: 6 })));
     expect(Math.abs(a.notes[0].medianCents)).toBeLessThan(12);
   });
-  it('KNOWN LIMITATION: steadiness counts vibrato as variation — a vibrato note scores lower than a straight tone', () => {
+  it('a regular vibrato is detected (rate and depth) and is not counted as wobble', () => {
     const straight = analyze(sustain, take(voice(A3, 3.3)));
     const vib = analyze(sustain, take(voice(A3, 3.3, { vibratoCents: 35 })));
-    expect(vib.notes[0].stabilityCents).toBeGreaterThan(straight.notes[0].stabilityCents + 10);
-    expect(vib.scores.stability!).toBeLessThan(straight.scores.stability!);
+    expect(straight.notes[0].vibrato ?? null).toBeNull();
+    expect(vib.notes[0].vibrato).not.toBeNull();
+    expect(vib.notes[0].vibrato!.rateHz).toBeGreaterThan(4.8);
+    expect(vib.notes[0].vibrato!.rateHz).toBeLessThan(6.2);
+    expect(vib.notes[0].vibrato!.depthCents).toBeGreaterThan(20);
+    expect(vib.notes[0].vibrato!.depthCents).toBeLessThan(50);
+    expect(vib.scores.stability!).toBeGreaterThan(straight.scores.stability! - 10);
+    expect(vib.pass).toBe(true);
+  });
+  it('a slow irregular wobble is NOT mistaken for vibrato and still lowers steadiness', () => {
+    const straight = analyze(sustain, take(voice(A3, 3.3)));
+    const wobble = analyze(sustain, take(voice(A3, 3.3, { vibratoCents: 40, vibratoHz: 1.5 })));
+    expect(wobble.notes[0].vibrato ?? null).toBeNull();
+    expect(wobble.scores.stability!).toBeLessThan(straight.scores.stability! - 15);
+  });
+  it('vibrato centred off the note is still reported as off the note', () => {
+    const a = analyze(match, take(voice(midiToHz(57.4), 2.6, { vibratoCents: 35 })));
+    expect(a.notes[0].medianCents).toBeGreaterThan(30);
+  });
+});
+
+describe('ornament-tolerant (gamaka) swara scoring', () => {
+  // A held swara with a slow kampita-like oscillation (3 Hz, ±70 cents) around the correct position.
+  const swaraHold = ex.swara('t-gamaka', 'Held Pa', [7], 4, 60, 3);
+  const sing = () => take(silence(1.6), voice(midiToHz(tonicNote(profile)! + 7), 4.2, { vibratoCents: 70, vibratoHz: 3 }));
+  it('off (default): the oscillation counts against tuning and steadiness', () => {
+    const a = analyze(resolveExercise(swaraHold, profile, settings), sing());
+    expect(a.notes[0].centreLine).toBe(false);
+  });
+  it('on: the swara is judged on the centre of the oscillation and scores clearly higher', () => {
+    const plain = analyze(resolveExercise(swaraHold, profile, settings), sing());
+    const tol = analyze(resolveExercise(swaraHold, profile, { ...settings, gamakaTolerant: true }), sing());
+    expect(tol.notes[0].centreLine).toBe(true);
+    expect(Math.abs(tol.notes[0].medianCents)).toBeLessThan(15);
+    expect(tol.scores.overall).toBeGreaterThan(plain.scores.overall + 10);
+  });
+  it('on: a swara sung in the wrong place is still wrong', () => {
+    const off = take(silence(1.6), voice(midiToHz(tonicNote(profile)! + 6), 4.2, { vibratoCents: 70, vibratoHz: 3 }));
+    const a = analyze(resolveExercise(swaraHold, profile, { ...settings, gamakaTolerant: true }), off);
+    expect(a.notes[0].medianCents).toBeLessThan(-70);
+    expect(a.pass).toBe(false);
   });
 });
 

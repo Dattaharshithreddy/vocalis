@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { noteName } from '../audio/notes';
 import { Logo } from '../components/Bits';
+import { Explain, LangToggle } from '../components/Explain';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 import { ex, generateExercise } from '../core/exercises';
 import { store, useAppState } from '../core/store';
@@ -44,6 +45,7 @@ export function Onboarding() {
     <div className="onboard">
       <header className="onboard-head">
         <div className="brand"><Logo /><span className="brand-name">Vocalis</span></div>
+        <div className="row"><span className="small muted">Explain in</span><LangToggle /></div>
         <div className="steps" aria-label={`Step ${step + 1} of 4`}>{[0, 1, 2, 3].map((i) => <span key={i} className={`step-dot ${i <= step ? 'on' : ''}`} />)}</div>
       </header>
 
@@ -57,6 +59,7 @@ export function Onboarding() {
             <li><strong>Nothing is assumed.</strong> Your range and starting level come from a short guided check, not from guesses.</li>
             <li><strong>Honest feedback.</strong> If a take was too noisy to measure, Vocalis says so instead of inventing a score.</li>
           </ul>
+          <Explain k="onboard.welcome" />
           <label className="field"><span>What should I call you? <em className="muted">(optional)</em></span>
             <input value={p.name} maxLength={40} onChange={(e) => store.updateProfile({ name: e.target.value })} placeholder="Your name" data-testid="name" />
           </label>
@@ -68,6 +71,7 @@ export function Onboarding() {
         <div className="card narrow">
           <h2>About you</h2>
           <p className="muted">Every question is optional and can be changed later in Settings.</p>
+          <Explain k="onboard.about" />
           <div className="field"><span>Singing experience</span><Chips single options={EXPERIENCE} value={p.experience ? [p.experience] : []} onToggle={(v) => store.updateProfile({ experience: p.experience === v ? null : v })} /></div>
           <div className="field"><span>Musical knowledge</span><Chips single options={KNOWLEDGE} value={p.knowledge ? [p.knowledge] : []} onToggle={(v) => store.updateProfile({ knowledge: p.knowledge === v ? null : v })} /></div>
           <div className="field"><span>Styles you want to sing</span><Chips options={STYLES} value={p.styles} onToggle={(v) => toggle('styles', v)} /></div>
@@ -90,6 +94,7 @@ export function Onboarding() {
             <li><strong>Comfort first.</strong> Sing at a relaxed volume. Nothing here should hurt or feel strained. If you feel pain or hoarseness, stop and rest; if it persists, see a doctor or a qualified voice specialist.</li>
             <li><strong>What the scores mean.</strong> Vocalis measures pitch and timing. It cannot judge tone, breath support or vocal health, and it will not pretend to.</li>
           </ul>
+          <Explain k="onboard.before" />
           <p>Next is a short baseline check: five easy exercises, about two minutes. You can skip any of them — skipped skills simply start with no data.</p>
           <div className="row between"><button className="btn ghost" onClick={() => setStep(1)}>Back</button>
             <div className="row"><button className="btn ghost" onClick={finish} data-testid="skip-assessment">Skip the check for now</button><button className="btn primary" onClick={() => setStep(3)} data-testid="ob-next">Start the baseline check</button></div></div>
@@ -100,6 +105,7 @@ export function Onboarding() {
         <div className="card wide">
           <div className="row between"><h2>Baseline check {ai + 1} of {ASSESS.length}</h2><button className="btn ghost small" onClick={() => setAi(ai + 1)} data-testid="skip-step">Skip this one</button></div>
           <p className="muted">{ASSESS[ai].why}</p>
+          <Explain k={`onboard.check${ai}`} />
           <ExerciseRunner key={ASSESS[ai].spec.id} spec={ASSESS[ai].spec} source="assessment" onResult={(rec) => setResults((r) => ({ ...r, [ai]: rec }))} />
           <div className="row end">
             <button className="btn primary" disabled={!results[ai]} onClick={() => setAi(ai + 1)} data-testid="assess-next">{results[ai] && !results[ai].analysis.reliable ? 'Continue anyway' : 'Next'}</button>
@@ -110,6 +116,7 @@ export function Onboarding() {
       {step === 3 && ai >= ASSESS.length && (
         <div className="card narrow">
           <h2>Your starting point</h2>
+          <Explain k="onboard.done" />
           <p className="muted">Only what was actually measured is listed. Everything else starts blank until you sing it.</p>
           <ul className="plain">
             <li><strong>Comfortable notes:</strong> {s.profile.range ? `${noteName(s.profile.range.lowMidi)} to ${noteName(s.profile.range.highMidi)} (home note ${noteName(s.profile.homeMidi ?? 0)})` : 'not measured yet — Vocalis will ask before your first pitch exercise'}</li>

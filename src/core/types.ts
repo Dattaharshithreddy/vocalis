@@ -64,6 +64,8 @@ export interface Exercise {
   tolerance: number;
   baseMidi: number | null;
   tuning: Tuning;
+  /** Swara exercises with ornament-tolerant scoring on: oscillations around a swara are averaged before scoring. */
+  ornamentTolerant?: boolean;
 }
 
 export interface NoteResult {
@@ -80,6 +82,10 @@ export interface NoteResult {
   secondHalfCents: number;
   onsetMs: number | null;
   heldSec: number;
+  /** Regular pitch oscillation found on this note (4–8 Hz). Steadiness is then measured on its centre line. */
+  vibrato?: { rateHz: number; depthCents: number } | null;
+  /** True when oscillations were averaged out (vibrato, or ornament-tolerant swara scoring). */
+  centreLine?: boolean;
 }
 
 export interface RhythmResult {
@@ -180,6 +186,17 @@ export interface Settings {
   difficultyOverride: Partial<Record<SkillId, number>>;
   /** Extra explanation languages shown under the English text ('te' Telugu, 'kn' Kannada). */
   explainLangs: ('te' | 'kn')[];
+  /** Score swara exercises on the centre of oscillations (gamaka-tolerant). Does not judge whether a gamaka is correct. */
+  gamakaTolerant: boolean;
+  tanpura: { first: 'pa' | 'ma' | 'ni'; cycleSec: number; volume: number; fineCents: number };
+  /** Daily practice reminder, local time 'HH:MM', or null for off. */
+  reminderTime: string | null;
+  /** Once a day, ask GitHub whether a newer Vocalis release exists. */
+  checkUpdates: boolean;
+  /** Your own hosted Vocalis server for the AI coach (needed on Android), e.g. https://my-vocalis.onrender.com. Null = same origin. */
+  coachServer: string | null;
+  /** Access code for that server, if it requires one. Stored only on this device. */
+  coachAccessCode: string | null;
 }
 
 export interface SongPhrase { name: string; steps: Step[]; lyric?: string }
@@ -246,7 +263,7 @@ export interface YtSong {
   author: string | null;
   /** True when the title came from YouTube's oEmbed metadata; false when typed by the learner. */
   titleFromYouTube: boolean;
-  language: 'te' | 'en' | 'other';
+  language: 'te' | 'kn' | 'en' | 'other';
   embeddable: 'unknown' | 'yes' | 'no';
   sections: YtSection[];
   addedAt: number;

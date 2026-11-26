@@ -16,7 +16,7 @@ export function ScoreRing({ score, pass, muted }: { score: number; pass: boolean
   );
 }
 
-export function ResultCard({ rec, exr, audioUrl, levelChange }: { rec: AttemptRecord; exr: Exercise; audioUrl: string | null; levelChange: 'up' | 'down' | null }) {
+export function ResultCard({ rec, exr, audioUrl, levelChange, best = null, bestAudio = null }: { rec: AttemptRecord; exr: Exercise; audioUrl: string | null; levelChange: 'up' | 'down' | null; best?: AttemptRecord | null; bestAudio?: string | null }) {
   const a = rec.analysis;
   const scored = a.reliable && a.kind !== 'range' && a.kind !== 'free';
   return (
@@ -78,6 +78,8 @@ export function ResultCard({ rec, exr, audioUrl, levelChange }: { rec: AttemptRe
         </div>
       )}
 
+      {scored && best && <CompareBest rec={rec} best={best} audioUrl={audioUrl} bestAudio={bestAudio} />}
+
       {audioUrl
         ? <div className="playback"><span className="small muted">Your take</span><audio controls src={audioUrl} data-testid="playback" /></div>
         : <p className="small muted">Playback is not available for this take (your browser did not provide a recording).</p>}
@@ -95,5 +97,52 @@ export function ResultCard({ rec, exr, audioUrl, levelChange }: { rec: AttemptRe
         </p>
       </details>
     </section>
+  );
+}
+
+/** Your best earlier take of this exercise next to this one: scores, and note by note how far off each was. */
+function CompareBest({ rec, best, audioUrl, bestAudio }: { rec: AttemptRecord; best: AttemptRecord; audioUrl: string | null; bestAudio: string | null }) {
+  const a = rec.analysis, b = best.analysis;
+  const rows: [string, number | null, number | null][] = [
+    ['Overall', b.scores.overall, a.scores.overall], ['Pitch', b.scores.pitch, a.scores.pitch],
+    ['Steadiness', b.scores.stability, a.scores.stability], ['Timing', b.scores.timing, a.scores.timing], ['Length', b.scores.duration, a.scores.duration],
+  ];
+  const sameNotes = a.notes.length > 1 && a.notes.length === b.notes.length;
+  const bar = (c: number) => Math.min(100, Math.abs(c));
+  const beat = a.scores.overall > b.scores.overall;
+  return (
+    <details className="compare" open data-testid="compare-best">
+      <summary>{beat ? 'New personal best for this exercise' : 'Your best take vs this one'} <span className="small muted">(best: {new Date(best.ts).toLocaleDateString()})</span></summary>
+      <table className="notes-table compact">
+        <thead><tr><th></th><th>Best</th><th>This take</th></tr></thead>
+        <tbody>{rows.filter(([, x, y]) => x != null && y != null).map(([n, x, y]) => (
+          <tr key={n}><td>{n}</td><td>{Math.round(x!)}</td><td className={y! >= x! ? 'ok-text' : 'warn-text'}>{Math.round(y!)}</td></tr>))}</tbody>
+      </table>
+      {sameNotes && (
+        <div className="cmp-notes" aria-label="Distance from each target note, best vs this take">
+          {a.notes.map((n, i) => {
+            const bn = b.notes[i];
+            const bc = bn.frames >= 3 ? bn.medianCents : NaN, tc = n.frames >= 3 ? n.medianCents : NaN;
+            return (
+              <div key={i} className="cmp-row">
+                <span className="cmp-label">{n.label}</span>
+                <span className="cmp-bars">
+                  <span className="cmp-bar best" style={{ width: Number.isFinite(bc) ? bar(bc) + '%' : '0' }} title={Number.isFinite(bc) ? Math.round(bc) + ' cents' : 'not detected'} />
+                  <span className="cmp-bar now" style={{ width: Number.isFinite(tc) ? bar(tc) + '%' : '0' }} title={Number.isFinite(tc) ? Math.round(tc) + ' cents' : 'not detected'} />
+                </span>
+                <span className="small muted cmp-val">{Number.isFinite(bc) ? signed(bc) : '—'} → {Number.isFinite(tc) ? signed(tc) : '—'}</span>
+              </div>
+            );
+          })}
+          <p className="small muted">Bars show how far each note was from its target (shorter is better; full width = 100 cents). Grey = best take, colour = this take.</p>
+        </div>
+      )}
+      {(bestAudio || audioUrl) && (
+        <div className="row wrap">
+          {bestAudio && <span className="playback"><span className="small muted">Best take</span><audio controls src={bestAudio} /></span>}
+          {!bestAudio && <span className="small muted">The best take’s recording is not available (recordings are kept only for this session).</span>}
+        </div>
+      )}
+    </details>
   );
 }

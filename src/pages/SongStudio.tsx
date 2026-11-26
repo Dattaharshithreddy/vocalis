@@ -2,6 +2,7 @@
  * Song Learning Studio: learn a song from a YouTube link, one section at a time.
  * URL → embedded video → choose a phrase → listen → practise → analyse → coaching → retry → next phrase.
  */
+import { api } from '../core/platform';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAudioContext, playSequence, stopAllAudio } from '../audio/synth';
 import { ExerciseRunner } from '../components/ExerciseRunner';
@@ -9,7 +10,7 @@ import { Explain } from '../components/Explain';
 import { fetchOEmbed, PS, useYouTube } from '../components/useYouTube';
 import {
   EVIDENCE_LABEL, hasTelugu, midiReference, nextRecommendation, notesReference, referenceNotes, sectionAttempts, sectionSpec,
-  SONG_QUESTIONS, songCoachContext, songTeacher, swaraReference, transliterateTelugu, type Lang, type TeacherBlock,
+  SONG_QUESTIONS, songCoachContext, songTeacher, sungReference, swaraReference, transliterateTelugu, type Lang, type TeacherBlock,
 } from '../core/songStudio';
 import { newId, store, useAppState } from '../core/store';
 import type { ReferenceSource, YtSection, YtSong } from '../core/types';
@@ -269,6 +270,7 @@ function PracticePanel({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT
   const attempts = sectionAttempts(s, song.id, sec.id);
   const rec = nextRecommendation(s, song, sec);
   const ready = yt.state.status === 'ready';
+  const [draft, setDraft] = useState<ReturnType<typeof sungReference>>(null);
 
   return (
     <div className="practice-panel">
@@ -300,8 +302,17 @@ function PracticePanel({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT
         listenLabel="Play section"
         onRecordStart={() => { if (along && ready) yt.ctl.playSection(sec, false); else yt.ctl.pause(); }}
         onRecordEnd={() => { if (along) yt.ctl.stopSection(); }}
-        onResult={() => store.updateYtSong(song.id, { lastPracticedAt: Date.now() })}
+        onResult={(r) => { store.updateYtSong(song.id, { lastPracticedAt: Date.now() }); setDraft(r.analysis.kind === 'free' && r.analysis.reliable && !spec.bleedRisk ? sungReference(r.analysis.segments ?? [], 80) : null); }}
       />
+      {draft && !hasRef && (
+        <div className="banner info" data-testid="sung-draft">
+          <strong>Make a reference from what you just sang?</strong> Vocalis can turn your own take into a first-draft melody
+          ({draft.text.split(' ').filter((t) => /\d/.test(t)).length} notes: <span className="mono">{draft.text.length > 80 ? draft.text.slice(0, 80) + ' …' : draft.text}</span>).
+          It is transcribed from <em>your</em> voice, not from the song, so check it by ear and correct it in “Reference melody”.
+          <div className="row"><button className="btn small primary" onClick={() => { store.upsertSection(song.id, { ...sec, reference: draft }); setDraft(null); }} data-testid="use-sung-draft">Use as reference</button>
+            <button className="btn small ghost" onClick={() => setDraft(null)}>No thanks</button></div>
+        </div>
+      )}
       <div className="grid two">
         <div>
           <p className="eyebrow">Next step</p>
@@ -415,14 +426,14 @@ function WordsPanel({ song, sec }: { song: YtSong; sec: YtSection }) {
 interface Turn { role: 'user' | 'coach'; text?: string; blocks?: TeacherBlock[]; source: string }
 function TeacherPanel({ song, sec }: { song: YtSong; sec: YtSection }) {
   useAppState(); // re-render when sections, references or takes change
-  const [lang, setLang] = useState<Lang>(song.language === 'te' ? 'te' : 'en');
+  const [lang, setLang] = useState<Lang>(song.language === 'te' ? 'te' : song.language === 'kn' ? 'kn' : 'en');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState(false);
   useEffect(() => {
     let alive = true;
-    fetch('/api/health').then((r) => r.json()).then((b) => { if (alive) setAi(!!b?.ai?.available); }).catch(() => undefined);
+    api('/api/health').then((r) => r.json()).then((b) => { if (alive) setAi(!!b?.ai?.available); }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
   const ask = async (q: string) => {
@@ -432,12 +443,12 @@ function TeacherPanel({ song, sec }: { song: YtSong; sec: YtSection }) {
     setTurns((t) => [...t, { role: 'user', text: question, source: '' }]);
     const local = songTeacher(question, store.get(), song, sec, lang);
     if (!ai || local.blocks.some((b) => b.kind === 'safety')) {
-      setTurns((t) => [...t, { role: 'coach', blocks: local.blocks, source: lang === 'te' ? 'అంతర్గత గురువు' : 'Built-in teacher' }]);
+      setTurns((t) => [...t, { role: 'coach', blocks: local.blocks, source: lang === 'te' ? 'అంతర్గత గురువు' : lang === 'kn' ? 'ಅಂತರ್ಗತ ಗುರು' : 'Built-in teacher' }]);
       return;
     }
     setBusy(true);
     try {
-      const res = await fetch('/api/coach', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, language: lang, history: [], context: songCoachContext(store.get(), song, sec, store.get().settings.shareHistoryWithCoach) }) });
+      const res = await api('/api/coach', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, language: lang, history: [], context: songCoachContext(store.get(), song, sec, store.get().settings.shareHistoryWithCoach) }) });
       const b = await res.json().catch(() => null);
       if (!res.ok || typeof b?.answer !== 'string') throw new Error(b?.error ?? 'unavailable');
       setTurns((t) => [...t, { role: 'coach', text: b.answer.slice(0, 4000), source: `${b.source ?? 'AI coach'} · sources tagged in [brackets]` }]);
@@ -452,9 +463,10 @@ function TeacherPanel({ song, sec }: { song: YtSong; sec: YtSection }) {
         <div className="chips">
           <button className={`chip selectable ${lang === 'en' ? 'on' : ''}`} onClick={() => setLang('en')} data-testid="lang-en">English</button>
           <button className={`chip selectable ${lang === 'te' ? 'on' : ''}`} onClick={() => setLang('te')} data-testid="lang-te">తెలుగు</button>
+            <button className={`chip selectable ${lang === 'kn' ? 'on' : ''}`} onClick={() => setLang('kn')} data-testid="lang-kn">ಕನ್ನಡ</button>
         </div>
       </div>
-      <div className="chips quick">{SONG_QUESTIONS.map((q) => <button key={q.id} className="chip selectable" disabled={busy} onClick={() => void ask(lang === 'te' ? q.te : q.en)} data-testid={`sq-${q.id}`}>{lang === 'te' ? q.te : q.en}</button>)}</div>
+      <div className="chips quick">{SONG_QUESTIONS.map((q) => <button key={q.id} className="chip selectable" disabled={busy} onClick={() => void ask(q[lang])} data-testid={`sq-${q.id}`}>{q[lang]}</button>)}</div>
       <div className="chat-log" aria-live="polite">
         {turns.map((t, i) => (
           <div key={i} className={`msg ${t.role}`}>
@@ -475,8 +487,8 @@ function TeacherPanel({ song, sec }: { song: YtSong; sec: YtSection }) {
         {busy && <div className="msg coach"><div className="bubble muted">…</div></div>}
       </div>
       <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void ask(input); }}>
-        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} placeholder={lang === 'te' ? 'మీ ప్రశ్న అడగండి…' : 'Ask about this line…'} aria-label="Question for the song teacher" data-testid="teacher-input" />
-        <button className="btn primary" disabled={busy || !input.trim()}>{lang === 'te' ? 'అడగండి' : 'Ask'}</button>
+        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} placeholder={lang === 'te' ? 'మీ ప్రశ్న అడగండి…' : lang === 'kn' ? 'ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಕೇಳಿ…' : 'Ask about this line…'} aria-label="Question for the song teacher" data-testid="teacher-input" />
+        <button className="btn primary" disabled={busy || !input.trim()}>{lang === 'te' ? 'అడగండి' : lang === 'kn' ? 'ಕೇಳಿ' : 'Ask'}</button>
       </form>
     </div>
   );

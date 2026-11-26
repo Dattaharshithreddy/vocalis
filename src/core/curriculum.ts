@@ -4,9 +4,10 @@
  * completion criteria and a next step.
  */
 import { ex, generateExercise } from './exercises';
+import { parseSwaraLine } from './songs';
 import type { AppState, ExerciseSpec } from './types';
 
-export type Pathway = 'beginner' | 'intermediate' | 'advanced' | 'mastery';
+export type Pathway = 'beginner' | 'intermediate' | 'advanced' | 'mastery' | 'carnatic';
 export interface LessonItem { key: string; spec: ExerciseSpec; reps: number; note?: string }
 export interface Lesson {
   id: string; pathway: Pathway; number: number; title: string; minutes: number;
@@ -368,11 +369,157 @@ export const LESSONS: Lesson[] = [
   },
 ];
 
+// ------------------------------------------------------------------ Carnatic path (abhyasa gana)
+// Traditional order: sarali varisai → janta varisai → alankaram → ragas. Patterns follow common
+// published teaching versions in Mayamalavagowla; schools differ in details, so check with your teacher.
+const swl = (id: string, title: string, line: string, bpm: number, level: number, extra: Partial<ExerciseSpec> = {}): ExerciseSpec => {
+  const steps = parseSwaraLine(line);
+  return { ...ex.swara(id, title, steps.map((s) => s.semi), steps.map((s) => s.beats), bpm, level, extra), referenceLabel: `Swaras: ${line}` };
+};
+const MMG = (l: string) => l; // lines below are written with Mayamalavagowla swaras (S r G m P d N)
+const SARALI: [string, string][] = [
+  ['Sarali 1', "S r G m P d N S' | S' N d P m G r S"],
+  ['Sarali 2', "S r S r S r G m | S r G m P d N S' | S' N S' N S' N d P | S' N d P m G r S"],
+  ['Sarali 3', "S r G S r S r G | S r G m P d N S' | S' N d S' N S' N d | S' N d P m G r S"],
+  ['Sarali 4', "S r G m S r G m | S r G m P d N S' | S' N d P S' N d P | S' N d P m G r S"],
+  ['Sarali 5', "S r G m P - S r | S r G m P d N S' | S' N d P m - S' N | S' N d P m G r S"],
+  ['Sarali 6', "S r G m P d S r | S r G m P d N S' | S' N d P m G S' N | S' N d P m G r S"],
+  ['Sarali 7', "S r G m P d N - | S r G m P d N S' | S' N d P m G r - | S' N d P m G r S"],
+  ['Sarali 8', "S r G m P m G r | S r G m P d N S' | S' N d P m P d N | S' N d P m G r S"],
+  ['Sarali 9', "S r G m P m d P | S r G m P d N S' | S' N d P m P G m | S' N d P m G r S"],
+];
+/** Dhruva-tala alankaram: from each swara, 1-2-3-4-3-2-1-2-3-2-1-2-3-4 (scale steps), rising to upper Sa and back. */
+const MMG_SCALE = [0, 1, 4, 5, 7, 8, 11];
+const deg = (i: number) => MMG_SCALE[((i % 7) + 7) % 7] + 12 * Math.floor(i / 7);
+const DHRUVA = [0, 1, 2, 3, 2, 1, 0, 1, 2, 1, 0, 1, 2, 3];
+const dhruvaUp = (start: number) => DHRUVA.map((d) => deg(start + d));
+const dhruvaDown = (start: number) => DHRUVA.map((d) => deg(start - d));
+const RAGAS: { id: string; name: string; aro: number[]; ava: number[]; note: string }[] = [
+  { id: 'mohanam', name: 'Mohanam', aro: [0, 2, 4, 7, 9, 12], ava: [12, 9, 7, 4, 2, 0], note: 'five swaras (S R₂ G₃ P D₂); Bhupali in Hindustani' },
+  { id: 'shankarabharanam', name: 'Shankarabharanam', aro: [0, 2, 4, 5, 7, 9, 11, 12], ava: [12, 11, 9, 7, 5, 4, 2, 0], note: 'the major scale (S R₂ G₃ M₁ P D₂ N₃); Bilawal in Hindustani' },
+  { id: 'kalyani', name: 'Kalyani', aro: [0, 2, 4, 6, 7, 9, 11, 12], ava: [12, 11, 9, 7, 6, 4, 2, 0], note: 'Shankarabharanam with the higher Ma (M₂); Yaman in Hindustani' },
+  { id: 'hindolam', name: 'Hindolam', aro: [0, 3, 5, 8, 10, 12], ava: [12, 10, 8, 5, 3, 0], note: 'five swaras without Ri and Pa (S G₂ M₁ D₁ N₂); Malkauns in Hindustani' },
+  { id: 'hamsadhwani', name: 'Hamsadhwani', aro: [0, 2, 4, 7, 11, 12], ava: [12, 11, 7, 4, 2, 0], note: 'five swaras (S R₂ G₃ P N₃), bright and joyful' },
+  { id: 'kharaharapriya', name: 'Kharaharapriya', aro: [0, 2, 3, 5, 7, 9, 10, 12], ava: [12, 10, 9, 7, 5, 3, 2, 0], note: 'S R₂ G₂ M₁ P D₂ N₂; close to Kafi in Hindustani' },
+  { id: 'abhogi', name: 'Abhogi', aro: [0, 2, 3, 5, 9, 12], ava: [12, 9, 5, 3, 2, 0], note: 'five swaras (S R₂ G₂ M₁ D₂)' },
+];
+export const RAGA_LIST = RAGAS;
+const raga = (r: (typeof RAGAS)[number], level: number, bpm = 72) => ex.swara(`raga-${r.id}`, `${r.name} — arohana & avarohana`, [...r.aro, ...r.ava.slice(1)], [...r.aro.map(() => 1), ...r.ava.slice(1).map((_, i, a) => (i === a.length - 1 ? 2 : 1))], bpm, level, { referenceLabel: `${r.name}: ${r.note}` });
+
+LESSONS.push(
+  {
+    id: 'c01', pathway: 'carnatic', number: 1, title: 'Shruti: finding and holding Sa', minutes: 8,
+    objective: 'Set your Sa, sing it into the tanpura until it blends, and hold Sa and Pa steadily.',
+    explain: [
+      'Everything in Indian music is sung relative to Sa, the tonic you choose. Pick a Sa that sits comfortably low in your voice (Vocalis suggests one from your measured range; change it in the Riyaz room or Settings).',
+      'Start the tanpura in the Riyaz room. Hum, then sing “Sa” and listen: when you are exactly on it the voice melts into the drone; when you are slightly off you hear a slow beating. Tiny, patient adjustments are the whole skill.',
+      'Then do the same for Pa, the perfect fifth above Sa, and for the lower Sa.',
+    ],
+    demo: 'Open the Riyaz room, start the tanpura, and sing along before recording here.',
+    items: [
+      it({ ...ex.sustain(5, 2, 'stability', 'c01-sa'), anchor: 'tonic', swara: true, title: 'Hold Sa (5 s)' }, 3),
+      it({ ...ex.sustain(5, 2, 'stability', 'c01-pa'), anchor: 'tonic', swara: true, steps: [{ semi: 7, beats: 4 }], title: 'Hold Pa (5 s)' }, 2),
+      it({ ...ex.sustain(4, 2, 'stability', 'c01-lowsa'), anchor: 'tonic', swara: true, steps: [{ semi: -12, beats: 4 }], title: 'Hold lower Sa (4 s)' }, 1),
+    ],
+    checks: [{ key: 'drone', text: 'I sang Sa with the tanpura and heard the beating disappear when I was in tune.' }],
+    criteria: 'Sa held steadily three times, Pa twice and lower Sa once.',
+    next: 'Next: Sarali varisai 1–4.',
+  },
+  {
+    id: 'c02', pathway: 'carnatic', number: 2, title: 'Sarali varisai 1–4', minutes: 14,
+    objective: 'Sing the first four sarali varisai in Mayamalavagowla at a slow, even speed.',
+    explain: [
+      'Sarali varisai are the first exercises of Carnatic training. They are set in the raga Mayamalavagowla (S r G m P d N) and Adi tala (8 beats).',
+      'Sing them in three speeds once you are secure: first speed (one swara per beat), second speed (two per beat), third speed (four per beat). Start slow — clean swaras matter more than speed.',
+      'Keep the tala going with your hand (clap, three finger counts, clap-wave, clap-wave). The Riyaz room has a tala keeper.',
+      'Versions differ slightly between teachers; if your teacher sings a variation, follow your teacher.',
+    ],
+    demo: 'Listen to each varisai before singing it.',
+    items: SARALI.slice(0, 4).map(([t, l], i) => it(swl(`c02-s${i + 1}`, t, MMG(l), 70, 2), 2)),
+    checks: [{ key: 'tala', text: 'I kept Adi tala with my hand while singing.' }],
+    criteria: 'Each of the four varisai passed twice.',
+    next: 'Next: Sarali varisai 5–9.',
+  },
+  {
+    id: 'c03', pathway: 'carnatic', number: 3, title: 'Sarali varisai 5–9', minutes: 15,
+    objective: 'Sing sarali varisai 5–9 with held swaras (“-”) and turns placed exactly on the beat.',
+    explain: [
+      'These varisai add held swaras and turning figures. A “-” means hold the previous swara for one more beat without re-attacking it.',
+      'When a figure turns back on itself (for example P m G r), make each swara distinct — do not slide through them.',
+    ],
+    demo: 'Listen first, then sing at the slow tempo until it passes.',
+    items: SARALI.slice(4).map(([t, l], i) => it(swl(`c03-s${i + 5}`, t, MMG(l), 72, 3), 2)),
+    checks: [], criteria: 'Each varisai passed twice.',
+    next: 'Next: Janta varisai.',
+  },
+  {
+    id: 'c04', pathway: 'carnatic', number: 4, title: 'Janta varisai', minutes: 12,
+    objective: 'Sing doubled swaras (janta) with a clear, gentle re-articulation of each second swara.',
+    explain: [
+      'In janta varisai every swara is sung twice. The second of each pair gets a light fresh pulse — like a tiny push of breath — without changing pitch and without a break.',
+      'This builds control and prepares you for the stress patterns used in kritis.',
+    ],
+    demo: 'Listen for the double articulation.',
+    items: [
+      it(swl('c04-j1-up', 'Janta 1 — ascending', "S S r r G G m m P P d d N N S' S'", 72, 3), 2),
+      it(swl('c04-j1-down', 'Janta 1 — descending', "S' S' N N d d P P m m G G r r S S", 72, 3), 2),
+      it(swl('c04-j2', 'Janta 2 — first line', 'S S r r G G r r S S r r G G m m', 72, 3), 1),
+    ],
+    checks: [{ key: 'pulse', text: 'Each second swara had a gentle fresh pulse without a gap.' }],
+    criteria: 'Five passing takes.',
+    next: 'Next: Alankaram.',
+  },
+  {
+    id: 'c05', pathway: 'carnatic', number: 5, title: 'Alankaram (Dhruva tala pattern)', minutes: 14,
+    objective: 'Sing the first alankaram pattern rising from Sa and from Ri, and its descent from upper Sa.',
+    explain: [
+      'Alankarams are patterned exercises set in the seven suladi talas. The first, in Dhruva tala (14 beats), uses the figure 1-2-3-4-3-2-1-2-3-2-1-2-3-4 starting on each swara in turn.',
+      'Learn the shape once and it repeats from every swara: S R G M G R S R G R S R G M, then R G M P M G R G M G R G M P, and so on up to upper Sa, then the mirror coming down.',
+    ],
+    demo: 'Listen to the shape from Sa first.',
+    items: [
+      it(ex.swara('c05-from-sa', 'Alankaram 1 — from Sa', dhruvaUp(0), 1, 80, 3), 2),
+      it(ex.swara('c05-from-ri', 'Alankaram 1 — from Ri', dhruvaUp(1), 1, 80, 3), 1),
+      it(ex.swara('c05-down', 'Alankaram 1 — descending from upper Sa', dhruvaDown(7), 1, 80, 3), 2),
+    ],
+    checks: [], criteria: 'Five passing takes.',
+    next: 'Next: your first ragas.',
+  },
+  {
+    id: 'c06', pathway: 'carnatic', number: 6, title: 'First ragas: Mohanam, Shankarabharanam, Kalyani', minutes: 15,
+    objective: 'Sing the arohana and avarohana of three ragas accurately from your Sa.',
+    explain: [
+      'A raga is more than a scale — it has characteristic phrases, emphasised swaras and gamakas — but every raga begins with knowing its arohana (ascent) and avarohana (descent).',
+      'Mohanam has five swaras and is heard in countless Telugu and Kannada film songs. Shankarabharanam is the major scale. Kalyani is Shankarabharanam with the higher Ma (Ma₂), which gives it its bright, yearning colour.',
+      'Turn on “ornament-tolerant swara scoring” in Settings if your teacher has started you on gamakas; it scores the centre of oscillations (it does not judge whether a gamaka is right for the raga).',
+    ],
+    demo: 'Listen to each raga from your Sa with the tanpura running.',
+    items: RAGAS.filter((r) => ['mohanam', 'shankarabharanam', 'kalyani'].includes(r.id)).map((r) => it(raga(r, 3), 2)),
+    checks: [{ key: 'mama', text: 'I can hear the difference between Ma₁ (Shankarabharanam) and Ma₂ (Kalyani).' }],
+    criteria: 'Each raga passed twice.',
+    next: 'Next: more ragas.',
+  },
+  {
+    id: 'c07', pathway: 'carnatic', number: 7, title: 'More ragas: Hindolam, Hamsadhwani, Kharaharapriya, Abhogi', minutes: 16,
+    objective: 'Sing four more ragas, including ones that leave out Pa or use the lower Ga and Ni.',
+    explain: [
+      'Hindolam leaves out Ri and Pa (S G₂ M₁ D₁ N₂) — use the tanpura with Ma as its first string. Hamsadhwani (S R₂ G₃ P N₃) is bright and joyful. Kharaharapriya uses the lower Ga and Ni (G₂, N₂). Abhogi is a five-swara raga built from Kharaharapriya.',
+      'Pay attention to swaras that differ from the ragas you already know: those are where the colour of a raga lives, and where singers most often slip back into a familiar scale.',
+    ],
+    demo: 'Listen to each raga before singing it.',
+    items: RAGAS.filter((r) => ['hindolam', 'hamsadhwani', 'kharaharapriya', 'abhogi'].includes(r.id)).map((r) => it(raga(r, 4, 76), 1)),
+    checks: [{ key: 'colour', text: 'I could hear what makes each raga sound different.' }],
+    criteria: 'Each raga passed once.',
+    next: 'Continue with a teacher on geethams, varnams and gamakas; use the Song Studio for film songs in these ragas.',
+  },
+);
+
 export const PATHWAYS: { id: Pathway; name: string; blurb: string }[] = [
   { id: 'beginner', name: 'Beginner', blurb: 'From finding your first note to singing a complete song.' },
   { id: 'intermediate', name: 'Intermediate', blurb: 'Intervals, longer phrases, subdivided rhythm and swaras.' },
   { id: 'advanced', name: 'Advanced', blurb: 'Agility, precision tuning and wide, syncopated melodies.' },
   { id: 'mastery', name: 'Mastery', blurb: 'Dynamic control, agility at speed, precise swaras and consistent performance.' },
+  { id: 'carnatic', name: 'Carnatic path', blurb: 'Shruti with the tanpura, sarali and janta varisai, alankaram, and seven ragas — the traditional abhyasa order.' },
 ];
 
 export interface LessonProgress { done: number; total: number; complete: boolean; started: boolean }

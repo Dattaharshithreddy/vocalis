@@ -16,7 +16,8 @@ export const emptyProfile = (): Profile => ({
   range: null, homeMidi: null, tonicMidi: null, assessedAt: null,
 });
 export const defaultSettings = (): Settings => ({
-  theme: 'dark', tuning: 'equal', headphones: false, shareHistoryWithCoach: false, restReminderMin: 20, difficultyOverride: {}, explainLangs: [],
+  theme: 'dark', tuning: 'equal', headphones: false, shareHistoryWithCoach: false, restReminderMin: 20, difficultyOverride: {}, explainLangs: [], gamakaTolerant: false,
+  tanpura: { first: 'pa', cycleSec: 3.6, volume: 0.5, fineCents: 0 }, reminderTime: null, checkUpdates: true, coachServer: null, coachAccessCode: null,
 });
 export const initialState = (): AppState => ({
   version: 1, onboarded: false, profile: emptyProfile(), settings: defaultSettings(), skills: initialSkills(),
@@ -51,6 +52,10 @@ export function hydrate(raw: unknown): AppState {
     profile: { ...base.profile, ...(r.profile ?? {}) },
     settings: (() => {
       const st = { ...base.settings, ...(r.settings ?? {}) };
+      st.tanpura = { ...base.settings.tanpura, ...(st.tanpura && typeof st.tanpura === 'object' ? st.tanpura : {}) };
+      if (!['pa', 'ma', 'ni'].includes(st.tanpura.first)) st.tanpura.first = 'pa';
+      if (st.coachServer != null && !/^https:\/\/[^\s/]+[^\s]*$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*$/.test(String(st.coachServer))) st.coachServer = null;
+      if (st.reminderTime != null && !/^\d\d:\d\d$/.test(String(st.reminderTime))) st.reminderTime = null;
       st.explainLangs = Array.isArray(st.explainLangs) ? [...new Set(st.explainLangs.filter((l) => l === 'te' || l === 'kn'))] : [];
       return st;
     })(),

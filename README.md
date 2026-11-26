@@ -35,19 +35,20 @@ the chosen model, never the key).
 
 ### Install on your phone
 
-1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.2.0.apk`. (If you have v1.1.x, it updates in place — same key, data kept.)
+1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.4.0.apk`. (If you have v1.1.0 or later, it updates in place — same key, data kept.)
 2. **If you installed v1.0.0 before, uninstall it first.** v1.0.0 was signed with a development key and
    v1.1.0 and later with the release key; Android refuses to update across different keys ("App not installed").
    Uninstalling deletes the app's saved progress — use *Settings → Export* in v1.0.0 first if you want it.
 3. Open the downloaded file and allow "Install unknown apps" for your browser or file manager when asked.
 4. Open Vocalis and allow the microphone when you first press Record.
 
-Package `com.vocalis.singing`, version 1.2.0 (code 5), Android 5.1+ (API 22), permissions: microphone,
-internet (YouTube only), audio settings. The phone app works offline for everything except YouTube; its
-coach is the built-in one (no server is bundled, so no API key is ever on the phone).
+Package `com.vocalis.singing`, version 1.4.0 (code 6), Android 5.1+ (API 22), permissions: microphone,
+internet (YouTube, update check, your own coach server), audio settings, notifications (only if you turn on the
+daily reminder). The phone app works offline for everything except YouTube; its AI coach needs your own hosted
+server (see *Hosting the coach*), otherwise the built-in coach answers. No API key is ever on the phone.
 
-Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.2.0.apk`; macOS/Linux: `shasum -a 256`):
-`767e1c8c6dc2cfd3ecd7ecaa20fc4d1caff196510ca7ad7fe6c625d89adef213`.
+Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.4.0.apk`; macOS/Linux: `shasum -a 256`):
+`ae5f4903f326fec55dde51e140a6dd2251fec32e9e4c9666331652073d2c7fa1`.
 Signing certificate SHA-256: `e11a5bc81b757e97dbd538d7ee5e7f9967097af1d6d54e451aa44db447e1d08e`.
 
 ### Build it yourself
@@ -62,6 +63,28 @@ Release signing reads `~/.vocalis-signing/keystore.properties` (or the file name
 `VOCALIS_KEYSTORE_PROPS`) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. The key is never
 in the repository. Without that file the release APK is built unsigned.
 
+### New in 1.4.0 — a complete daily-practice teacher
+
+- **Riyaz room** (new tab): electronic **tanpura** (Sa from your profile, Pa / Ma / Ni first string, speed, fine tuning),
+  **live swara tuner** (which swara you are singing relative to Sa, ± cents), **tala keeper** (Adi, Rupaka, Teentaal with
+  clap / finger / wave), and a **guided 4-minute warm-up** (posture, breathing, lip trills / straw, humming, vowels, sirens).
+- **Carnatic path** (Learn → Carnatic path): shruti with the tanpura, **sarali varisai 1–9**, **janta varisai**, the first
+  **alankaram**, and **seven ragas** — Mohanam, Shankarabharanam, Kalyani, Hindolam, Hamsadhwani, Kharaharapriya, Abhogi.
+  Two new ear games: *Which raga?* and *All seven swaras*.
+- **Fair vibrato scoring**: regular vibrato (4–8 Hz) is detected and reported (rate, depth); tuning and steadiness are
+  measured on its centre. **Ornament-tolerant swara scoring** (Settings) averages gamaka-like oscillations; it does not
+  judge whether a gamaka is right for the raga.
+- **Melody from your singing**: in the Song Studio, after a take without a reference, Vocalis can draft the line's
+  notes from *your* voice (never from the YouTube audio) — editable, and labelled as a draft to check by ear.
+- **Best take vs this take**: scores and note-by-note distance from each target side by side, plus the best take's
+  recording while the app is open.
+- **Weekly plan** on Home (a focus per day, warm-up first, weakest skill revisited, one light day) and a **daily
+  reminder** (Android: real notification even when closed; desktop/browser: while Vocalis is open).
+- **Export works on Android** (system share sheet: save to Files/Drive or send).
+- **Kannada** in the song teacher (with Kannada lyric transliteration) and on the onboarding screens, alongside Telugu.
+- **Update check** (once a day, can be turned off) with a direct download link for your platform.
+- **Your own hosted coach server** for the phone app (Settings → Coach server), protected by an access code.
+
 ### New in 1.2.0
 
 - **Back / Forward** buttons on every screen; the phone's Back button now returns to the previous screen (before, it closed the app).
@@ -72,8 +95,8 @@ in the repository. Without that file the release APK is built unsigned.
 
 Download from the [latest release](../../releases/latest):
 
-- `Vocalis-1.3.0-setup.exe` — installer (Start-menu entry, uninstaller). SHA-256 `9df61f3b45d1d888f4abe29777a60c615d2b6b25e1a29903396b1904da5fc16b`
-- `Vocalis-1.3.0-portable.exe` — runs without installing. SHA-256 `766d7680c5109bac8f3943b83757c0a6f6ba5f1f092d537e19cdb5bf17f5a318`
+- `Vocalis-1.4.0-setup.exe` — installer (Start-menu entry, uninstaller). SHA-256 `a747a8a5901a29694604df89773c2426fdf6e62b7e0608f78d8608724207bdf1`
+- `Vocalis-1.4.0-portable.exe` — runs without installing. SHA-256 `f710101d48f2fbe6aa8d84bfa06dd25593f2d6f4a17c6ffd5a3b4c43d78a1af0`
 
 The files are not code-signed, so Windows SmartScreen shows "Windows protected your PC" — choose **More info → Run anyway**.
 
@@ -86,6 +109,21 @@ Back / Forward: the buttons at the top, or Alt+← / Alt+→.
 Build it yourself: `npm run desktop` (run from source) or `npm run desktop:build` (creates `release-desktop/`).
 Desktop smoke test (launches the real app with a throwaway profile, plays a real YouTube video): `node e2e-desktop/desktop.mjs`
 (add `VOCALIS_EXE=release-desktop/win-unpacked/Vocalis.exe` to test the packaged app).
+## Hosting the coach (for the AI coach on your phone)
+
+The Android app has no server inside it. To use the Claude-powered coach on the phone, run your own Vocalis server:
+
+1. **Render (simplest):** fork this repository, then in Render choose *New → Blueprint* and pick your fork; it reads
+   `render.yaml`. Paste your `ANTHROPIC_API_KEY` when asked. Render generates `VOCALIS_ACCESS_CODE`.
+   **Docker anywhere:** `docker build -t vocalis .` then
+   `docker run -p 8787:8787 -e ANTHROPIC_API_KEY=… -e VOCALIS_ACCESS_CODE=… -e VOCALIS_ALLOW_ORIGINS=https://localhost vocalis`
+   behind HTTPS.
+2. In the app: **Settings → Coach server**, enter the server's `https://` address and the access code, **Save and test**.
+
+Server settings: `VOCALIS_ACCESS_CODE` (required header for the coach and search, so strangers cannot spend your API
+budget), `VOCALIS_ALLOW_ORIGINS` (comma-separated origins allowed to call the API from another site — `https://localhost`
+is the Android app). Requests carry your question and, only if you allow it, practice numbers — never audio.
+
 ## Learn your first Telugu song
 
 1. **Songs → Learn a song from YouTube.** Type the song name, paste the link (watch, youtu.be or
@@ -150,25 +188,26 @@ Desktop smoke test (launches the real app with a throwaway profile, plays a real
 | YouTube Data API search (server-side key, embeddable-only results) | ⚠️ implemented; not exercised (no key available here) |
 | YouTube inside the Android app's WebView | ⚠️ not verified on a device; YouTube may refuse embeds in WebViews (error 152/153), which the app explains |
 
-## Test and build results (last run on this machine, 2026-11-11)
+## Test and build results (last run on this machine, 2026-11-26, version 1.4.0)
 
 - `npm run typecheck`, `npm run build`: clean.
-- `npm test`: **174 passed** across 6 files — pitch detection, analysis and scoring, learning engine,
-  journey/concepts/ear training, the YouTube studio, and voice-like signals (vibrato, jitter/shimmer,
-  breathy and quiet singing, crescendo, octave traps from E2 to A5, background music, honest feedback).
-- `npm run test:e2e`: **37 of 38 passed** in the last full run (19 tests each in Edge and Chrome, fake
-  microphone, mocked YouTube IFrame API for the studio tests). The one failure ("zero-to-master" in Chrome)
-  is timing-sensitive under parallel load: it passed 4 of 4 times when run on its own, and it had passed
-  in the previous full run.
-- `npm run test:e2e:real`: **passed** in Edge and Chrome against the dev server, and in Edge and Chrome
-  against the production server (`REAL_TARGET=prod`, real CSP and referrer headers) — real YouTube player,
-  real oEmbed title, real playback clock and section repeat on one public embeddable video.
-- Android: `assembleRelease` built and `apksigner verify` passed (v1 + v2 signatures, not debuggable,
-  contains the current web bundle).
+- `npm test`: **204 passed** across 9 files — pitch detection, analysis and scoring, learning engine,
+  journey/concepts/ear training, the YouTube studio and song teacher (English, Telugu, Kannada), voice-like signals
+  (vibrato detection and centre-line scoring, slow wobble still penalised, gamaka-tolerant swara scoring, jitter/shimmer,
+  breathy and quiet singing, octave traps, background music), Carnatic lessons (sarali/alankaram patterns), weekly
+  planner, melody drafts from your own singing, tanpura tuning, Telugu/Kannada coverage, and the API server's hosted-coach
+  security (access code, origin allow-list, Kannada language).
+- `npm run test:e2e` (Edge): **22 of 24 passed** in the full run; the two failures (practice "retry is compared" and
+  "zero-to-master") are timing-sensitive under full-suite load and **passed when re-run on their own**. New browser
+  tests cover the Riyaz room (tanpura, tala, warm-up, tuner), the Carnatic path, weekly plan, reminder, gamaka and
+  coach-server settings.
+- Hosted coach: the bundled server (same steps as the Dockerfile) was run locally: 401 without the access code, accepted
+  with it, CORS allowed for `https://localhost` only. Docker itself was not available to build the image.
+- Desktop: the smoke test passed on the packaged `Vocalis.exe` (real YouTube playback, microphone allowed, camera refused).
+- Android: `assembleRelease` built and `apksigner verify` passed with the same release key as 1.1.0.
 
-**Not verified:** a real Android phone or emulator (none was available), YouTube inside the Android
-WebView, a real human voice, the Claude coach with a real key, YouTube search with a real key.
-
+**Not verified:** a real Android phone or emulator, YouTube inside the Android WebView, Android reminders and the share
+sheet on a device, a real human voice, the Claude coach with a real key, YouTube search with a real key, the Docker image.
 ## Testing with your own voice
 
 Use a quiet room, a phone or laptop microphone 20–30 cm away, and no headphones unless the step says so.
@@ -180,7 +219,9 @@ Use a quiet room, a phone or laptop microphone 20–30 cm away, and no headphone
 | 3 | Same note, deliberately a little flat, then sharp | The result says flat/sharp, by about the amount you moved |
 | 4 | Same note very softly, then loudly | Pitch score about the same; loudness is not counted as pitch |
 | 5 | Sing the right note an octave lower | Recognised as the right note an octave away, not as wrong |
-| 6 | Hold a long note with natural vibrato, then straight | Pitch correct both times; steadiness lower with vibrato (known limitation) |
+| 6 | Hold a long note with natural vibrato, then straight | Pitch correct both times; the vibrato take says *vibrato detected (rate, depth)* and its steadiness is not penalised |
+| 10 | Riyaz room: start the tanpura (with headphones), open the tuner, sing Sa and Pa | Tuner shows Sa / Pa near 0 cents when it sounds in tune to you |
+| 11 | Song studio, a line with no reference: sing it, then *Use as reference* | A draft of the notes you sang; correct any wrong notes by ear |
 | 7 | Press Record and stay silent; then talk instead of singing | "Could not measure" / unreliable; no score |
 | 8 | Play music from a speaker and sing over it | Expect lower confidence; results with music are not trustworthy |
 | 9 | Song studio: one section, Listen-then-sing, then add swaras and repeat | First take labelled *not compared*; second take scored note by note |
@@ -208,7 +249,12 @@ If a result looks wrong, Settings → Export saves the measured numbers (never a
   a reference melody you provide. Vocalis never extracts or stores YouTube media.
 - Many official Telugu movie-song uploads disable embedding; those can only be played on YouTube.
 - The reference melody's timing is its own (bpm-based); it is not synchronised to the video's timeline.
-- Gamakas are not modelled or scored; swara references are plain positions.
+- Gamakas are not judged: ornament-tolerant scoring only averages oscillations; it cannot tell a correct gamaka from a wrong one.
+- The tanpura is synthesised (an approximation of jawari), not a recording of a real instrument.
+- The melody draft is transcribed from your own voice and can contain wrong notes; it is labelled as a draft.
+- Reminders on desktop and in the browser appear only while Vocalis is open; Android reminders are real notifications.
+- Telugu and Kannada texts were written with AI help and still need review by a native-speaking music teacher.
+- The Windows build is not code-signed (a certificate must be purchased), so SmartScreen warns on first run.
 - Firefox and Safari are not automated (the fake-microphone flags are Chromium-only).
 - Timing is scored relative to your own average delay (device latency cannot be separated).
 - Analysis runs on the main thread; a backgrounded tab aborts the take.
@@ -220,9 +266,10 @@ If a result looks wrong, Settings → Export saves the measured numbers (never a
 2. Verify YouTube embedding inside the Android WebView; if refused, open sections in the YouTube app with deep links.
 3. Optional offset to align a reference melody with the video section for sing-along comparison.
 4. Latency calibration so absolute timing can be scored.
-5. AudioWorklet capture; vibrato-aware steadiness; pYIN smoothing.
-6. Licensed human vocal demonstrations; gamaka visualisation; tala exercises.
-7. Optional accounts and sync (the `Store` already takes an injectable backend).
+5. AudioWorklet capture; pYIN smoothing.
+6. Licensed human vocal demonstrations; gamaka visualisation and teacher-recorded gamaka references.
+7. Code-signing certificate for Windows; geethams and varnams with a teacher's review.
+8. Optional accounts and sync (the `Store` already takes an injectable backend).
 
 ## Commands
 

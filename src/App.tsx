@@ -1,12 +1,14 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Logo } from './components/Bits';
 import { LangToggle } from './components/Explain';
+import { APP_VERSION, checkForUpdate, startReminderLoop, type UpdateInfo } from './core/platform';
 import { store, useAppState } from './core/store';
 import { Coach } from './pages/Coach';
 import { Home } from './pages/Home';
 import { Learn } from './pages/Learn';
 import { Onboarding } from './pages/Onboarding';
 import { Progress } from './pages/Progress';
+import { Riyaz } from './pages/Riyaz';
 import { SettingsPage } from './pages/Settings';
 import { Songs } from './pages/Songs';
 import { Studio } from './pages/Studio';
@@ -15,6 +17,7 @@ const NAV = [
   { id: 'home', label: 'Home', icon: '⌂' },
   { id: 'learn', label: 'Learn', icon: '✎' },
   { id: 'studio', label: 'Practice', icon: '●' },
+  { id: 'riyaz', label: 'Riyaz', icon: '◎' },
   { id: 'songs', label: 'Songs', icon: '♪' },
   { id: 'progress', label: 'Progress', icon: '↗' },
   { id: 'coach', label: 'Coach', icon: '✦' },
@@ -78,6 +81,21 @@ export function App() {
   const [, setTick] = useState(0);
 
   useEffect(() => { document.documentElement.dataset.theme = s.settings.theme; }, [s.settings.theme]);
+  // Daily reminder (desktop / browser; Android schedules a real notification instead).
+  const [reminderDue, setReminderDue] = useState(false);
+  useEffect(() => startReminderLoop(() => {
+    const st = store.get();
+    return { time: st.settings.reminderTime, practisedToday: st.attempts.some((a) => new Date(a.ts).toDateString() === new Date().toDateString()) };
+  }, () => setReminderDue(true)), []);
+  // Once-a-day update check (can be turned off in Settings).
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  useEffect(() => {
+    if (!store.get().settings.checkUpdates) return;
+    let last = 0;
+    try { last = Number(localStorage.getItem('vocalis.updateCheckedAt')) || 0; } catch { /* ignore */ }
+    if (Date.now() - last < 20 * 3600_000) return;
+    void checkForUpdate().then((u) => { try { localStorage.setItem('vocalis.updateCheckedAt', String(Date.now())); } catch { /* ignore */ } setUpdate(u); });
+  }, []);
   useEffect(() => { const id = window.setInterval(() => setTick((t) => t + 1), 30000); return () => window.clearInterval(id); }, []);
 
   if (!s.onboarded) return <ErrorBoundary><Onboarding /></ErrorBoundary>;
@@ -107,10 +125,23 @@ export function App() {
           </div>
         )}
         {store.storageError && <div className="banner bad" role="alert">{store.storageError}</div>}
+        {reminderDue && (
+          <div className="banner info rest" role="status" data-testid="reminder-banner">
+            <span>🎵 Time for today’s riyaz. Even ten focused minutes keeps your voice and ear growing.</span>
+            <span className="row"><a className="btn small primary" href="#/riyaz" onClick={() => setReminderDue(false)}>Start</a><button className="btn small" onClick={() => setReminderDue(false)}>Later</button></span>
+          </div>
+        )}
+        {update && (
+          <div className="banner ok rest" role="status" data-testid="update-banner">
+            <span>Vocalis {update.version} is available (you have {APP_VERSION}).</span>
+            <span className="row"><a className="btn small primary" href={update.downloadUrl ?? update.pageUrl} target="_blank" rel="noopener noreferrer">{update.downloadUrl ? 'Download' : 'See what’s new'}</a><button className="btn small" onClick={() => setUpdate(null)}>Dismiss</button></span>
+          </div>
+        )}
         <ErrorBoundary key={page}>
           {page === 'home' && <Home />}
           {page === 'learn' && <Learn path={route.slice(1)} />}
           {page === 'studio' && <Studio />}
+          {page === 'riyaz' && <Riyaz />}
           {page === 'songs' && <Songs path={route.slice(1)} />}
           {page === 'progress' && <Progress />}
           {page === 'coach' && <Coach />}

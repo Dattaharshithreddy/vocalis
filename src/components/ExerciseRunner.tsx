@@ -15,6 +15,15 @@ import type { AttemptRecord, ExerciseSpec } from '../core/types';
 import { PitchCanvas } from './PitchCanvas';
 import { ResultCard } from './ResultCard';
 
+/** Best reliable earlier take of the same exercise and target (before the current one is saved). */
+function bestTake(id: string, label: string): AttemptRecord | null {
+  let best: AttemptRecord | null = null;
+  for (const a of store.get().attempts) if (a.exerciseId === id && a.targetLabel === label && a.analysis.reliable && a.kind !== 'free' && (!best || a.analysis.scores.overall >= best.analysis.scores.overall)) best = a;
+  return best;
+}
+/** Recording of this session's best take per exercise (kept in memory only, like all recordings). */
+const SESSION_BEST = new Map<string, { score: number; url: string; attemptId: string }>();
+
 type Phase = 'idle' | 'starting' | 'countin' | 'recording' | 'analyzing' | 'result';
 interface Live { note: string; hz: number; cents: number | null }
 
@@ -44,7 +53,7 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult, onList
   const [notice, setNotice] = useState<string | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [countBeat, setCountBeat] = useState(0);
-  const [result, setResult] = useState<{ rec: AttemptRecord; audioUrl: string | null; change: 'up' | 'down' | null } | null>(null);
+  const [result, setResult] = useState<{ rec: AttemptRecord; audioUrl: string | null; change: 'up' | 'down' | null; best: AttemptRecord | null; bestAudio: string | null } | null>(null);
   const [version, setVersion] = useState(0);
   const [playing, setPlaying] = useState(false);
 
@@ -103,6 +112,7 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult, onList
     try {
       const analysis = analyze(exr, frames.current);
       const prev = [...store.get().attempts].reverse().find((a) => a.exerciseId === spec.id && a.targetLabel === targetLabel(exr)) ?? null;
+      const best = bestTake(spec.id, targetLabel(exr));
       const rec: AttemptRecord = {
         id: newId(), ts: Date.now(), exerciseId: spec.id, title: spec.title, skill: spec.skill, kind: spec.kind, level: spec.level, source,
         targetLabel: targetLabel(exr), practiceSec: Math.round((performance.now() - startedAt) / 1000) + 5,
@@ -111,7 +121,14 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult, onList
       const change = store.recordAttempt(rec);
       releaseUrl();
       urlRef.current = blob && blob.size > 0 ? URL.createObjectURL(blob) : null;
-      setResult({ rec, audioUrl: urlRef.current, change });
+      const key = spec.id + '|' + targetLabel(exr);
+      const sb = SESSION_BEST.get(key);
+      const bestAudio = sb && best && sb.attemptId === best.id ? sb.url : null;
+      if (blob && blob.size > 0 && analysis.reliable && (!sb || analysis.scores.overall > sb.score)) {
+        if (sb) URL.revokeObjectURL(sb.url);
+        SESSION_BEST.set(key, { score: analysis.scores.overall, url: URL.createObjectURL(blob), attemptId: rec.id });
+      }
+      setResult({ rec, audioUrl: urlRef.current, change, best, bestAudio });
       setPhase('result'); setVersion((v) => v + 1);
       onResult?.(rec);
     } catch (e) {
@@ -277,7 +294,7 @@ export function ExerciseRunner({ spec, source, tempo = 1, note, onResult, onList
       {micError && <div className="banner bad" role="alert" data-testid="mic-error"><strong>Microphone problem.</strong> {micError}</div>}
       {notice && <div className="banner info" role="status">{notice}</div>}
       {store.storageError && <div className="banner bad" role="alert">{store.storageError}</div>}
-      {phase === 'result' && result && <ResultCard rec={result.rec} exr={exr} audioUrl={result.audioUrl} levelChange={result.change} />}
+      {phase === 'result' && result && <ResultCard rec={result.rec} exr={exr} audioUrl={result.audioUrl} levelChange={result.change} best={result.best} bestAudio={result.bestAudio} />}
     </div>
   );
 }

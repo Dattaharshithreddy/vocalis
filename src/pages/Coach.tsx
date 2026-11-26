@@ -1,3 +1,4 @@
+import { api } from '../core/platform';
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useRef, useState } from 'react';
 import { localCoach, mentionsHealthConcern, type CoachReply } from '../core/coachLocal';
@@ -14,7 +15,7 @@ interface AiStatus { available: boolean; model: string | null; detail: string }
 /** Ask the server-side AI provider; resolves null when it is not configured or fails, so the caller can fall back. */
 async function askAi(question: string, history: { role: 'user' | 'coach'; text: string }[], context: unknown): Promise<CoachReply | { error: string }> {
   try {
-    const res = await fetch('/api/coach', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, history, context }) });
+    const res = await api('/api/coach', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, history, context }) });
     const body = await res.json().catch(() => null);
     if (!res.ok || !body || typeof body.answer !== 'string') return { error: body?.error ?? `The AI coach is unavailable (${res.status}).` };
     const skill = SKILLS.some((k) => k.id === body.suggestedSkill) ? body.suggestedSkill : null;
@@ -34,7 +35,7 @@ export function Coach() {
 
   useEffect(() => {
     let alive = true;
-    fetch('/api/health').then((r) => r.json()).then((b) => { if (alive) setAi(b.ai ?? { available: false, model: null, detail: 'offline' }); })
+    api('/api/health').then((r) => r.json()).then((b) => { if (alive) setAi(b.ai ?? { available: false, model: null, detail: 'offline' }); })
       .catch(() => { if (alive) setAi({ available: false, model: null, detail: 'The coaching server is not running.' }); });
     return () => { alive = false; };
   }, []);

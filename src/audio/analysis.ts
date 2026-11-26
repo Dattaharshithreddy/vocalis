@@ -4,7 +4,8 @@
  *
  * Scoring (documented in docs/ARCHITECTURE.md and shown in the app):
  *  - pitch:     per note 60% "share of frames within tolerance" + 40% closeness of the median (5c = 100, 100c = 0)
- *  - stability: standard deviation of pitch within a note (8c = 100, 60c = 0)
+ *  - stability: standard deviation of pitch within a note (8c = 100, 60c = 0). With regular vibrato (4-8 Hz)
+ *               or ornament-tolerant swara scoring, measured on the centre line of the oscillation.
  *  - timing:    melody = note arrival vs. the grid (60 ms = 100, 300 ms = 0); rhythm = evenness (20 ms = 100, 120 ms = 0)
  *  - duration:  steady hold time vs. the target hold time
  */
@@ -18,12 +19,52 @@ const lin = (x: number, best: number, worst: number) => 100 * clamp01(1 - (x - b
 
 interface CentFrame { t: number; cents: number }
 
-function noteMetrics(F: CentFrame[], tolerance: number): Omit<NoteResult, 'label' | 'targetMidi' | 'voicedPct' | 'onsetMs' | 'heldSec'> {
-  const cents = F.map((f) => f.cents);
-  if (F.length < 3) {
-    return { frames: F.length, medianCents: NaN, meanAbsCents: NaN, inTunePct: 0, stabilityCents: NaN, driftCentsPerSec: 0, firstHalfCents: NaN, secondHalfCents: NaN };
+/** Centred moving average over a time window (seconds). */
+export function centreLine(F: CentFrame[], win: number): CentFrame[] {
+  const out: CentFrame[] = [];
+  let lo = 0, hi = 0, sum = 0;
+  for (let i = 0; i < F.length; i++) {
+    while (hi < F.length && F[hi].t <= F[i].t + win / 2) sum += F[hi++].cents;
+    while (F[lo].t < F[i].t - win / 2) sum -= F[lo++].cents;
+    out.push({ t: F[i].t, cents: sum / (hi - lo) });
+  }
+  return out;
+}
+
+/**
+ * Regular vibrato: the pitch oscillates around a centre at 4–8 Hz with a depth of roughly ±15–150 cents
+ * and evenly spaced crossings. Returns null for wobble, drift or noise.
+ */
+export function detectVibrato(F: CentFrame[]): { rateHz: number; depthCents: number } | null {
+  if (F.length < 24) return null;
+  const dur = F[F.length - 1].t - F[0].t;
+  if (dur < 0.6) return null;
+  const c = centreLine(F, 0.2);
+  const res = F.map((f, i) => f.cents - c[i].cents);
+  const ups: number[] = [];
+  for (let i = 1; i < res.length; i++) if (res[i - 1] < 0 && res[i] >= 0) ups.push(F[i].t);
+  if (ups.length < 3) return null;
+  const periods = ups.slice(1).map((t, i) => t - ups[i]);
+  const p = median(periods);
+  const rateHz = 1 / p;
+  const cv = std(periods) / mean(periods);
+  const depthCents = Math.SQRT2 * std(res);
+  if (rateHz < 4 || rateHz > 8.5 || cv > 0.35 || depthCents < 12 || depthCents > 150) return null;
+  return { rateHz, depthCents };
+}
+
+function noteMetrics(F0: CentFrame[], tolerance: number, ornamentTolerant = false): Omit<NoteResult, 'label' | 'targetMidi' | 'voicedPct' | 'onsetMs' | 'heldSec'> {
+  if (F0.length < 3) {
+    return { frames: F0.length, medianCents: NaN, meanAbsCents: NaN, inTunePct: 0, stabilityCents: NaN, driftCentsPerSec: 0, firstHalfCents: NaN, secondHalfCents: NaN };
   }
   // Skip the attack when judging steadiness: voices normally scoop into a note.
+  const settled0 = F0.length >= 10 ? F0.filter((f) => f.t >= F0[0].t + 0.15) : F0;
+  const vibrato = detectVibrato(settled0);
+  // With regular vibrato (or ornament-tolerant swara scoring) the ear hears the centre of the oscillation,
+  // so tuning and steadiness are measured on the centre line rather than on every wiggle.
+  const useCentre = !!vibrato || (ornamentTolerant && F0.length >= 12);
+  const F = useCentre ? centreLine(F0, vibrato ? 1 / vibrato.rateHz : 0.35) : F0;
+  const cents = F.map((f) => f.cents);
   const t0 = F[0].t;
   const settled = F.length >= 10 ? F.filter((f) => f.t >= t0 + 0.15) : F;
   const sc = settled.map((f) => f.cents);
@@ -45,6 +86,7 @@ function noteMetrics(F: CentFrame[], tolerance: number): Omit<NoteResult, 'label
     driftCentsPerSec: drift,
     firstHalfCents: median(cents.slice(0, half)),
     secondHalfCents: median(cents.slice(half)),
+    vibrato, centreLine: useCentre,
   };
 }
 
@@ -235,12 +277,13 @@ export function analyze(ex: Exercise, raw: Frame[]): Analysis {
       const toCents = (f: Frame) => ({ t: f.t, cents: (hzToMidi(f.hz!) - target.midi - 12 * result.octaveShift) * 100 });
       const all = voiced.map(toCents);
       const run = longestRun(voiced);
-      const m = noteMetrics(all, tol);
-      const steady = noteMetrics(run.map(toCents), tol);
+      const orn = !!ex.ornamentTolerant;
+      const m = noteMetrics(all, tol, orn);
+      const steady = noteMetrics(run.map(toCents), tol, orn);
       const heldSec = runLen(run);
       result.notes = [{
         label: target.label, targetMidi: target.midi, ...m,
-        stabilityCents: steady.stabilityCents, driftCentsPerSec: steady.driftCentsPerSec,
+        stabilityCents: steady.stabilityCents, driftCentsPerSec: steady.driftCentsPerSec, vibrato: steady.vibrato, centreLine: steady.centreLine,
         voicedPct: 100 * quality.voicedRatio, onsetMs: null, heldSec,
       }];
     }
@@ -269,7 +312,7 @@ export function analyze(ex: Exercise, raw: Frame[]): Analysis {
       const F = inWin.filter((f) => f.hz != null).map((f) => ({ t: f.t, cents: (midiOf(f) - n.midi - shift) * 100 }));
       const arrive = voiced.find((f) => f.t >= s - 0.25 * n.dur && f.t < s + 0.6 * n.dur && Math.abs(midiOf(f) - n.midi - shift) <= 1);
       return {
-        label: n.label, targetMidi: n.midi, ...noteMetrics(F, tol),
+        label: n.label, targetMidi: n.midi, ...noteMetrics(F, tol, !!ex.ornamentTolerant),
         voicedPct: inWin.length ? (100 * F.length) / inWin.length : 0,
         onsetMs: arrive ? (arrive.t - s) * 1000 : null,
         heldSec: F.length > 1 ? F[F.length - 1].t - F[0].t : 0,

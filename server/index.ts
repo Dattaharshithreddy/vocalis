@@ -5,6 +5,7 @@
  * Plain node:http to keep the dependency surface small.
  */
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { z } from 'zod/v4';
@@ -30,7 +31,7 @@ const CoachRequest = z.object({
   question: z.string().trim().min(1).max(2000),
   history: z.array(z.object({ role: z.enum(['user', 'coach']), text: z.string().max(4000) })).max(12).default([]),
   context: z.unknown().nullable().default(null),
-  language: z.enum(['en', 'te']).default('en'),
+  language: z.enum(['en', 'te', 'kn']).default('en'),
 });
 
 const MIME: Record<string, string> = {
@@ -66,13 +67,39 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
+/**
+ * Hosted coach (for the Android app): browsers on other origins may call the API only if their origin is listed in
+ * VOCALIS_ALLOW_ORIGINS (comma-separated, e.g. "https://localhost" for the Android app). If VOCALIS_ACCESS_CODE is set,
+ * the coach and search endpoints also require it in the X-Vocalis-Access header, so strangers cannot spend your API budget.
+ */
+function allowedOrigins(): string[] { return (process.env.VOCALIS_ALLOW_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean); }
+function accessOk(req: IncomingMessage): boolean {
+  const code = process.env.VOCALIS_ACCESS_CODE;
+  if (!code) return true;
+  const got = String(req.headers['x-vocalis-access'] ?? '');
+  const a = Buffer.from(got), b = Buffer.from(code);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function createApp(provider: LLMProvider) {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    const origin = req.headers.origin;
+    if (origin && url.pathname.startsWith('/api/') && allowedOrigins().includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Vocalis-Access');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Max-Age', '600');
+      if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    }
     try {
+      if ((url.pathname === '/api/coach' || url.pathname === '/api/youtube/search') && !accessOk(req)) {
+        return json(res, 401, { error: 'This Vocalis server needs an access code. Enter it in Settings → Coach server.' });
+      }
       if (url.pathname === '/api/health' && req.method === 'GET') {
         const st = await provider.status();
-        return json(res, 200, { ok: true, ai: { available: st.ok, provider: provider.name, model: st.model, detail: st.detail }, youtubeSearch: { available: !!process.env.YOUTUBE_API_KEY } });
+        return json(res, 200, { ok: true, ai: { available: st.ok, provider: provider.name, model: st.model, detail: st.detail }, youtubeSearch: { available: !!process.env.YOUTUBE_API_KEY }, accessCodeRequired: !!process.env.VOCALIS_ACCESS_CODE });
       }
       if (url.pathname === '/api/youtube/search' && req.method === 'GET') {
         const key = process.env.YOUTUBE_API_KEY;
@@ -131,7 +158,7 @@ export function createApp(provider: LLMProvider) {
         'Referrer-Policy': 'strict-origin-when-cross-origin', // YouTube's player needs the embedding origin; paths are never sent
         'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
         // The official YouTube player is allowed (script + iframe); nothing else from outside.
-        'Content-Security-Policy': "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: https://i.ytimg.com; connect-src 'self' https://www.youtube.com; frame-ancestors 'none'",
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data: https://i.ytimg.com; connect-src 'self' https://www.youtube.com https://api.github.com; frame-ancestors 'none'",
         'Cache-Control': file.includes(`${join(DIST, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
       });
       if (req.method === 'HEAD') return res.end();
