@@ -272,3 +272,32 @@ test('studio layout works on a phone screen without sideways scrolling', async (
   expect(box!.width).toBeGreaterThan(300);
   expect(Math.abs(box!.width / box!.height - 16 / 9)).toBeLessThan(0.05);
 });
+
+test('notes from an audio file: the real model drafts the melody, which can be used as the reference', async ({ page }) => {
+  test.setTimeout(240_000);
+  await setup(page);
+  await openSong(page, `https://youtu.be/${ID}`);
+  await expect(page.locator('.fake-yt')).toBeVisible();
+  await makeSection(page, 'Line 1', '0:00', '0:03.8');
+  await page.getByTestId('stab-reference').click();
+  await page.getByTestId('notes-from-audio').locator('summary').click();
+  await page.getByTestId('notes-from-audio').getByRole('checkbox').uncheck(); // the file is not the video's recording
+  await page.getByTestId('nfa-input').setInputFiles('e2e/fixtures/melody.wav');
+  await expect(page.getByTestId('nfa-draft')).toContainText('A3', { timeout: 180_000 });
+  await expect(page.getByTestId('nfa-draft')).toContainText(/A3 .*C4 .*D4 .*E4 .*D4 .*C4/);
+  await page.getByTestId('nfa-use').click();
+  await expect(page.getByTestId('current-reference')).toContainText('Extracted from your audio file');
+});
+
+test('notes through the microphone: the section plays aloud and the heard melody becomes a draft', async ({ page }) => {
+  test.setTimeout(240_000);
+  await setup(page);
+  await openSong(page, `https://youtu.be/${ID}`);
+  await expect(page.locator('.fake-yt')).toBeVisible();
+  await makeSection(page, 'Line 1', '0:10', '0:16');
+  await page.getByTestId('stab-reference').click();
+  await page.getByTestId('notes-from-audio').locator('summary').click();
+  await page.getByTestId('nfa-mic').click(); // the fake microphone "hears" a sung A3 (2.6 s on, 1.4 s off)
+  await expect(page.getByTestId('nfa-draft')).toContainText('A3', { timeout: 180_000 });
+  expect((await calls(page)).some((c) => c[0] === 'play')).toBe(true); // the section was played aloud
+});

@@ -10,7 +10,7 @@ import { Explain } from '../components/Explain';
 import { fetchOEmbed, PS, useYouTube } from '../components/useYouTube';
 import {
   EVIDENCE_LABEL, hasTelugu, midiReference, nextRecommendation, notesReference, referenceNotes, sectionAttempts, sectionSpec,
-  SONG_QUESTIONS, songCoachContext, songTeacher, sungReference, swaraReference, transliterateTelugu, type Lang, type TeacherBlock,
+  SONG_QUESTIONS, draftReference, songCoachContext, songTeacher, sungReference, swaraReference, transliterateTelugu, type Lang, type TeacherBlock,
 } from '../core/songStudio';
 import { newId, store, useAppState } from '../core/store';
 import type { ReferenceSource, YtSection, YtSong } from '../core/types';
@@ -154,7 +154,7 @@ function Studio({ song }: { song: YtSong }) {
             ))}
           </div>
           {tab === 'practice' && <PracticePanel song={song} sec={sel} yt={yt} />}
-          {tab === 'reference' && <ReferenceEditor key={sel.id} song={song} sec={sel} />}
+          {tab === 'reference' && <ReferenceEditor key={sel.id} song={song} sec={sel} yt={yt} />}
           {tab === 'words' && <WordsPanel key={sel.id} song={song} sec={sel} />}
           {tab === 'coach' && <TeacherPanel song={song} sec={sel} />}
         </section>
@@ -342,7 +342,7 @@ function PracticePanel({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT
   );
 }
 
-function ReferenceEditor({ song, sec }: { song: YtSong; sec: YtSection }) {
+function ReferenceEditor({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT }) {
   const s = useAppState();
   const ref = sec.reference;
   const [source, setSource] = useState<ReferenceSource>(ref?.source ?? 'swara');
@@ -369,7 +369,8 @@ function ReferenceEditor({ song, sec }: { song: YtSong; sec: YtSection }) {
   };
   return (
     <div className="ref-editor" data-testid="reference-editor">
-      <p className="small">A reference melody is the exact tune Vocalis compares you with. It must come from you, a teacher, a songbook, or a MIDI file you are allowed to use. <strong>Vocalis never extracts notes from the YouTube video</strong> — it cannot hear it.</p>
+      <p className="small">A reference melody is the exact tune Vocalis compares you with. It can come from you, a teacher, a songbook, a MIDI file you are allowed to use — or be <strong>extracted from audio</strong> below (a song file you have, or the song played aloud to the microphone). Vocalis never reads audio out of the YouTube player.</p>
+      <NotesFromAudio song={song} sec={sec} yt={yt} />
       {ref && (
         <div className="banner ok" data-testid="current-reference">
           <strong>Current reference:</strong> {ref.provenance}<br />
@@ -522,6 +523,94 @@ function SyncCard({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT }) {
         <button className="btn small" disabled={!fitBpm || fitBpm < 30 || fitBpm > 240} onClick={() => fitBpm && save({ bpm: fitBpm })} data-testid="sync-fit">Fit tempo to section{fitBpm ? ` (${fitBpm} bpm)` : ''}</button>
       </div>
       <p className="small muted">The reference is {beats} beats; at {ref.bpm} bpm it lasts {(beats * 60 / ref.bpm).toFixed(1)} s, and the section after the offset is {span.toFixed(1)} s. Use headphones for sing-along takes so the microphone hears only you.</p>
+    </details>
+  );
+}
+/**
+ * Extract the line's notes from audio: a song file the learner has, or the section played aloud and captured by the
+ * microphone. Runs Basic Pitch on the device; the result is an editable draft, never presented as certain.
+ */
+function NotesFromAudio({ song, sec, yt }: { song: YtSong; sec: YtSection; yt: YT }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [pct, setPct] = useState(0);
+  const [err, setErr] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ ref: NonNullable<ReturnType<typeof draftReference>>; count: number; firstAt: number } | null>(null);
+  const [sameRec, setSameRec] = useState(true);
+  const [from, setFrom] = useState(formatTime(sec.start));
+  const [to, setTo] = useState(formatTime(sec.end));
+  const fileRef = useRef<HTMLInputElement>(null);
+  const ready = yt.state.status === 'ready';
+
+  const run = async (label: string, get: () => Promise<Float32Array>) => {
+    setErr(null); setDraft(null); setBusy(label); setPct(0);
+    try {
+      const samples = await get();
+      setBusy('Finding the notes…');
+      const { detectNotes, extractMelody, guessBpm, refineOctaves } = await import('../audio/transcribe');
+      const all = await detectNotes(samples, setPct);
+      const mel = await refineOctaves(extractMelody(all), samples, all);
+      if (mel.length < 2) { setErr('I could not find a clear melody in that audio. Try a part where the singing is louder than the instruments, or hum the line yourself (Practise tab).'); return; }
+      const bpm = guessBpm(mel);
+      const ref = draftReference(mel, bpm, `Extracted from ${label.includes('microphone') ? 'the song played aloud (microphone)' : 'your audio file'} on ${new Date().toLocaleDateString()} — a draft: check it by ear and correct wrong notes`);
+      if (!ref) { setErr('Not enough notes were found to make a draft.'); return; }
+      setDraft({ ref: { ...ref, videoOffsetSec: Math.max(0, Math.round(mel[0].start * 100) / 100) }, count: mel.length, firstAt: mel[0].start });
+    } catch (e) {
+      setErr((e as Error).message?.includes('decode') ? 'That file could not be read as audio. Try an MP3, M4A or WAV file.' : `Note extraction failed: ${(e as Error).message || 'unknown error'}`);
+    } finally { setBusy(null); }
+  };
+
+  const fromFile = (f: File | undefined) => {
+    if (!f) return;
+    const a = sameRec ? sec.start : parseTimestamp(from) ?? 0;
+    const b = sameRec ? sec.end : parseTimestamp(to) ?? undefined;
+    void run('Reading the audio file…', async () => { const { decodeToMono22k } = await import('../audio/transcribe'); return decodeToMono22k(await f.arrayBuffer(), a, b); });
+  };
+
+  const fromMic = () => void run('Listening through the microphone…', async () => {
+    const { MicSession } = await import('../audio/mic');
+    const { decodeToMono22k } = await import('../audio/transcribe');
+    const mic = await MicSession.open();
+    try {
+      mic.startRecording();
+      yt.ctl.playSection(sec, false);
+      await new Promise((r) => setTimeout(r, (sec.end - sec.start) * 1000 + 700));
+      yt.ctl.pause();
+      const blob = await mic.stopRecording();
+      if (!blob) throw new Error('This device did not provide a recording.');
+      return decodeToMono22k(await blob.arrayBuffer());
+    } finally { mic.close(); }
+  });
+
+  return (
+    <details className="sync-card" data-testid="notes-from-audio">
+      <summary>Get the notes from audio (draft)</summary>
+      <p className="small muted">Vocalis listens for the main sung line and writes it as note names you can edit. It works best when one voice is clearly louder than the instruments; chorus, heavy orchestration and fast gamakas cause mistakes. Everything runs on this device.</p>
+      <Explain k="studio.fromAudio" />
+      <div className="grid two">
+        <div>
+          <p className="small"><strong>From a song file you have</strong> (MP3, M4A, WAV…)</p>
+          <label className="checkline inline"><input type="checkbox" checked={sameRec} onChange={(e) => setSameRec(e.target.checked)} /><span>Same recording as the video (use this section’s times)</span></label>
+          {!sameRec && <div className="row"><label className="row small">From <input value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: '5em' }} /></label><label className="row small">to <input value={to} onChange={(e) => setTo(e.target.value)} style={{ width: '5em' }} /></label></div>}
+          <button className="btn small" disabled={!!busy} onClick={() => fileRef.current?.click()} data-testid="nfa-file">Choose audio file…</button>
+          <input ref={fileRef} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.webm" hidden onChange={(e) => { fromFile(e.target.files?.[0]); e.target.value = ''; }} data-testid="nfa-input" />
+        </div>
+        <div>
+          <p className="small"><strong>Play it aloud and let the microphone listen</strong></p>
+          <p className="small muted">Turn the speaker up, no headphones, quiet room. The section plays once.</p>
+          <button className="btn small" disabled={!!busy || !ready} onClick={fromMic} data-testid="nfa-mic">🎤 Listen to this section</button>
+        </div>
+      </div>
+      {busy && <p className="small" role="status">{busy} {pct > 0 && pct < 1 ? `(${Math.round(pct * 100)}%)` : ''}</p>}
+      {err && <p className="small warn-text" role="alert">{err}</p>}
+      {draft && (
+        <div className="banner info" data-testid="nfa-draft">
+          <strong>Draft: {draft.count} notes</strong> at {draft.ref.bpm} bpm, first note {draft.firstAt.toFixed(2)} s into the section.<br />
+          <span className="mono">{draft.ref.text.length > 140 ? draft.ref.text.slice(0, 140) + ' …' : draft.ref.text}</span>
+          <div className="row"><button className="btn small primary" onClick={() => { store.upsertSection(song.id, { ...sec, reference: draft.ref }); setDraft(null); }} data-testid="nfa-use">Use as reference</button>
+            <button className="btn small ghost" onClick={() => setDraft(null)}>Discard</button></div>
+          <p className="small muted">After saving, listen to it (▶ Listen) next to the video and fix wrong notes in the box below. It is already synced to where the first note starts.</p>
+        </div>
+      )}
     </details>
   );
 }

@@ -34,6 +34,9 @@ function writeFixture() {
 }
 writeFixture();
 
+/** E2E_TARGET=prod runs against the production server (built app + real CSP) instead of the dev server. */
+const prod = process.env.E2E_TARGET === 'prod';
+
 export default defineConfig({
   testDir: 'e2e',
   timeout: 120_000,
@@ -42,7 +45,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: prod ? 'http://localhost:8787' : 'http://localhost:5173',
     permissions: ['microphone'],
     launchOptions: {
       args: [
@@ -57,7 +60,7 @@ export default defineConfig({
   // The fake-microphone flags are Chromium-only, so Firefox/Safari are not automated here.
   projects: (process.env.PW_CHANNEL ? [process.env.PW_CHANNEL] : ['msedge', 'chrome']).map((channel) => ({ name: channel, use: { channel } })),
   webServer: [
-    { command: 'npm run dev:web', url: 'http://localhost:5173', reuseExistingServer: true, timeout: 120_000 },
+    ...(prod ? [] : [{ command: 'npm run dev:web', url: 'http://localhost:5173', reuseExistingServer: true, timeout: 120_000 }]),
     { command: 'npm run start', url: 'http://localhost:8787/api/health', reuseExistingServer: true, timeout: 120_000 },
   ],
 });

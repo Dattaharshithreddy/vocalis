@@ -35,20 +35,20 @@ the chosen model, never the key).
 
 ### Install on your phone
 
-1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.5.0.apk`. (If you have v1.1.0 or later, it updates in place — same key, data kept.)
+1. On the phone, open the [latest release](../../releases/latest) and download `Vocalis-v1.6.0.apk`. (If you have v1.1.0 or later, it updates in place — same key, data kept.)
 2. **If you installed v1.0.0 before, uninstall it first.** v1.0.0 was signed with a development key and
    v1.1.0 and later with the release key; Android refuses to update across different keys ("App not installed").
    Uninstalling deletes the app's saved progress — use *Settings → Export* in v1.0.0 first if you want it.
 3. Open the downloaded file and allow "Install unknown apps" for your browser or file manager when asked.
 4. Open Vocalis and allow the microphone when you first press Record.
 
-Package `com.vocalis.singing`, version 1.5.0 (code 7), Android 5.1+ (API 22), permissions: microphone,
+Package `com.vocalis.singing`, version 1.6.0 (code 8), Android 5.1+ (API 22), permissions: microphone,
 internet (YouTube, update check, your own coach server), audio settings, notifications (only if you turn on the
 daily reminder). The phone app works offline for everything except YouTube; its AI coach needs your own hosted
 server (see *Hosting the coach*), otherwise the built-in coach answers. No API key is ever on the phone.
 
-Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.5.0.apk`; macOS/Linux: `shasum -a 256`):
-`9b62140c580f020efc92a0ca87e22c837b13e39219fa14ca35283feeba3c5fe7`.
+Check the download (Windows PowerShell: `Get-FileHash Vocalis-v1.6.0.apk`; macOS/Linux: `shasum -a 256`):
+`aaa63ea16ffb689bd1c2a7058faaaad3f867817f5b35feb3173a63b01ee04ac2`.
 Signing certificate SHA-256: `e11a5bc81b757e97dbd538d7ee5e7f9967097af1d6d54e451aa44db447e1d08e`.
 
 ### Build it yourself
@@ -62,6 +62,19 @@ cd android && ./gradlew assembleRelease    # release build (signed only if a key
 Release signing reads `~/.vocalis-signing/keystore.properties` (or the file named by
 `VOCALIS_KEYSTORE_PROPS`) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. The key is never
 in the repository. Without that file the release APK is built unsigned.
+
+### New in 1.6.0 — get the notes of any song from audio
+
+In the Song Studio (Reference melody → *Get the notes from audio*), Vocalis can now write down a line's melody for you:
+
+- **From a song file you have** (MP3, M4A, WAV…): it analyses exactly the section you marked (or times you choose).
+- **By listening through the microphone** while the YouTube section plays aloud.
+
+It runs Spotify's open-source **Basic Pitch** model (Apache-2.0) on the device (nothing is uploaded), picks the main sung line
+from everything it hears (ignoring held drones and low bass), checks octaves against Vocalis's own voice detector where
+the voice is alone, and turns the result into editable note names already synced to where the line starts. It is always
+a **draft**: one clear voice over light accompaniment works well; chorus, dense orchestration and fast gamakas cause
+mistakes, so listen and correct by ear. Vocalis still never reads audio out of the YouTube player.
 
 ### New in 1.5.0
 
@@ -115,8 +128,8 @@ in the repository. Without that file the release APK is built unsigned.
 
 Download from the [latest release](../../releases/latest):
 
-- `Vocalis-1.5.0-setup.exe` — installer (Start-menu entry, uninstaller). SHA-256 `b6024e6869b45cefe7592716a8d43125efe00b253171b1d5453ee9496919a499`
-- `Vocalis-1.5.0-portable.exe` — runs without installing. SHA-256 `ad4b9800507934b80cdec018d31cdcb017f95c52ed446f21c0b2b31dfbf21063`
+- `Vocalis-1.6.0-setup.exe` — installer (Start-menu entry, uninstaller). SHA-256 `08eb08fa0dd2aefe12933d2903e48f4e793130d381c9307fd48a8526e2413a1c`
+- `Vocalis-1.6.0-portable.exe` — runs without installing. SHA-256 `600ec61377ba402a92d804ada0732ee33d39587683a535709778a8b9842f5501`
 
 The files are not code-signed, so Windows SmartScreen shows "Windows protected your PC" — choose **More info → Run anyway**.
 
@@ -208,22 +221,19 @@ is the Android app). Requests carry your question and, only if you allow it, pra
 | YouTube Data API search (server-side key, embeddable-only results) | ⚠️ implemented; not exercised (no key available here) |
 | YouTube inside the Android app's WebView | ⚠️ not verified on a device; YouTube may refuse embeds in WebViews (error 152/153), which the app explains |
 
-## Test and build results (last run on this machine, 2026-11-26, version 1.5.0)
+## Test and build results (last run on this machine, 2026-11-26, version 1.6.0)
 
 - `npm run typecheck`, `npm run build`: clean.
-- `npm test`: **219 passed** across 11 files. New in 1.5.0: gamaka check (same phrase slower scores high with no issues;
-  a missing oscillation, a wrong resting note and an octave-lower rendition are each handled correctly), delay
-  calibration maths, Sri Gananatha uses only Malahari swaras with G₃ only when descending, Carnatic and Hindustani
-  lessons resolve from Sa, and **sync**: keys, AES-GCM round trip, wrong key rejected, merge keeps every take and the
-  best lesson progress, deletions stay deleted, two simulated devices syncing through a real server, the stored file
-  contains no readable progress, and stale uploads are refused (409).
-- Browser tests (Edge): **25 of 25 passed** (run in two batches), including the Riyaz room, gamaka check, delay
-  calibration card, sync key creation, Carnatic and Hindustani paths, Song Studio and navigation.
-- Hosted coach (1.4.0): the bundled server refuses requests without the access code and allows only listed origins.
-- Desktop: the smoke test passes on the packaged `Vocalis.exe`. Android: release APK signed with the same key as 1.1.0.
+- `npm test`: **223 passed** across 12 files. New in 1.6.0: the real Basic Pitch model (CPU, in Node) extracts a
+  voice-like melody note for note, alone and over a held chord accompaniment, turns it into a draft of the right note
+  names, and the octave check fixes a lone voice's octave error but leaves notes with accompaniment alone.
+- Browser tests (Edge): the audio-file path (real model in the browser: a WAV of A3 C4 D4 E4 D4 C4 over a drone becomes
+  that draft and is saved as the reference) and the microphone path pass — also against the production server with its
+  security policy. The rest of the suite passed in 1.5.0 (25 of 25).
+- Desktop smoke test on the packaged `Vocalis.exe`; Android release APK signed with the same key as 1.1.0.
 
-**Not verified:** a real Android phone, a real voice, the gamaka check with a real teacher, the delay calibration on real
-speakers, sing-along sync timing on a real video, the AI coach with a real key, sync through a deployed server, the Docker image.
+**Not verified:** extraction on real film-song recordings and through real speakers, a real Android phone, a real voice,
+the gamaka check with a teacher, delay calibration on real speakers, sync through a deployed server, the AI coach with a real key.
 ## Testing with your own voice
 
 Use a quiet room, a phone or laptop microphone 20–30 cm away, and no headphones unless the step says so.
@@ -270,7 +280,7 @@ If a result looks wrong, Settings → Export saves the measured numbers (never a
 - Sing-along sync depends on how quickly YouTube starts playing (typically within 0.1–0.3 s); the scorer absorbs a constant delay but not a drifting one.
 - Sync needs your own hosted server; there are no accounts, password resets or key recovery — keep the sync key safe.
 - The tanpura is synthesised (an approximation of jawari), not a recording of a real instrument.
-- The melody draft is transcribed from your own voice and can contain wrong notes; it is labelled as a draft.
+- Melody drafts (from your own voice, an audio file or the microphone) can contain wrong notes and octave errors, especially with chorus, dense orchestration or fast gamakas; they are labelled as drafts. The note-extraction model adds about 0.9 MB and loads only when used (≈280 KB compressed code).
 - Reminders on desktop and in the browser appear only while Vocalis is open; Android reminders are real notifications.
 - Telugu and Kannada texts were written with AI help and still need review by a native-speaking music teacher.
 - The Windows build is not code-signed (a certificate must be purchased), so SmartScreen warns on first run.

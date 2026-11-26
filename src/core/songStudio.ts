@@ -38,6 +38,11 @@ export function midiReference(data: ArrayBuffer, fileName: string, now = Date.no
  * the result is ordinary editable note names, labelled as a transcription to check by ear.
  */
 export function sungReference(segments: { midi: number; start: number; dur: number }[], bpm: number, now = Date.now()): SectionReference | null {
+  return draftReference(segments, bpm, `Transcribed from your own singing on ${dateStr(now)} — a draft: check it by ear and correct any wrong notes`, now);
+}
+
+/** Shared by drafts from your singing and from recorded audio: round to semitones and beats, keep rests. */
+export function draftReference(segments: { midi: number; start: number; dur: number }[], bpm: number, provenance: string, now = Date.now()): SectionReference | null {
   const beat = 60 / bpm;
   const segs = segments.filter((s) => s.dur >= 0.15).sort((a, b) => a.start - b.start);
   if (segs.length < 2) return null;
@@ -59,7 +64,7 @@ export function sungReference(segments: { midi: number; start: number; dur: numb
   });
   const text = toks.join(' ');
   const ref = notesReference(text, bpm, now);
-  return { ...ref, provenance: `Transcribed from your own singing on ${dateStr(now)} — a draft: check it by ear and correct any wrong notes` };
+  return { ...ref, provenance };
 }
 
 /** Pitch of the first note-on in a MIDI file (the melody track parser keeps only relative steps). */
