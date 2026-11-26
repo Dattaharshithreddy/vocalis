@@ -11,15 +11,19 @@ import { z } from 'zod/v4';
 import { createProvider, describeError, type LLMProvider } from './providers';
 
 // Minimal .env loader (no dependency): KEY=value lines, existing env wins.
-if (existsSync('.env')) {
-  for (const line of readFileSync('.env', 'utf8').split(/\r?\n/)) {
+// The desktop app points VOCALIS_ENV_FILE at a .env in the user's app-data folder.
+const ENV_FILE = process.env.VOCALIS_ENV_FILE || '.env';
+if (existsSync(ENV_FILE)) {
+  for (const line of readFileSync(ENV_FILE, 'utf8').split(/\r?\n/)) {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
   }
 }
 
 const PORT = Number(process.env.PORT) || 8787;
-const DIST = resolve('dist');
+/** Bind address. Unset = all interfaces (as before); the desktop app uses 127.0.0.1 so nothing else on the network can reach it. */
+const HOST = process.env.HOST || undefined;
+const DIST = resolve(process.env.VOCALIS_DIST || 'dist');
 const MAX_BODY = 64 * 1024;
 
 const CoachRequest = z.object({
@@ -141,8 +145,8 @@ export function createApp(provider: LLMProvider) {
 
 if (process.env.VITEST === undefined) {
   const provider = createProvider(process.env);
-  createApp(provider).listen(PORT, () => {
-    console.log(`[vocalis] server on http://localhost:${PORT}`);
+  createApp(provider).listen(PORT, HOST, () => {
+    console.log(`[vocalis] server on http://${HOST ?? 'localhost'}:${PORT}`);
     provider.status().then((s) => console.log(s.ok ? `[vocalis] AI coach ready (model: ${s.model})` : `[vocalis] AI coach offline — built-in coach will be used (${s.detail})`));
   });
 }

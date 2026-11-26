@@ -68,6 +68,24 @@ in the repository. Without that file the release APK is built unsigned.
 - **Telugu and Kannada explanations** (top bar తెలుగు / ಕನ್ನಡ, or *Settings → Explanation languages*): turn on either, both or neither. Shown under every concept section, every lesson objective, the Song Studio steps, and result headlines and tips. Written with AI help and not yet reviewed by a native-speaking music teacher; numbers in measured feedback stay in English.
 - **Song Studio steps 1–8 are tappable**, with a hint line saying what to do next.
 
+## Desktop app (Windows)
+
+Download from the [latest release](../../releases/latest):
+
+- `Vocalis-1.3.0-setup.exe` — installer (Start-menu entry, uninstaller). SHA-256 `9df61f3b45d1d888f4abe29777a60c615d2b6b25e1a29903396b1904da5fc16b`
+- `Vocalis-1.3.0-portable.exe` — runs without installing. SHA-256 `766d7680c5109bac8f3943b83757c0a6f6ba5f1f092d537e19cdb5bf17f5a318`
+
+The files are not code-signed, so Windows SmartScreen shows "Windows protected your PC" — choose **More info → Run anyway**.
+
+Unlike the phone app, the desktop app runs the Vocalis server inside the app (reachable only from this computer, port 47831),
+so the **AI coach and YouTube search work on desktop** once you add your own keys: menu **Vocalis → Open API key file (.env)**,
+add `ANTHROPIC_API_KEY=…` and/or `YOUTUBE_API_KEY=…`, save, restart Vocalis. Keys stay in that file and are never sent to the page.
+Microphone is allowed only for Vocalis's own page; camera, location and other permissions are refused.
+Back / Forward: the buttons at the top, or Alt+← / Alt+→.
+
+Build it yourself: `npm run desktop` (run from source) or `npm run desktop:build` (creates `release-desktop/`).
+Desktop smoke test (launches the real app with a throwaway profile, plays a real YouTube video): `node e2e-desktop/desktop.mjs`
+(add `VOCALIS_EXE=release-desktop/win-unpacked/Vocalis.exe` to test the packaged app).
 ## Learn your first Telugu song
 
 1. **Songs → Learn a song from YouTube.** Type the song name, paste the link (watch, youtu.be or
